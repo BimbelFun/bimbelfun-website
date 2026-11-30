@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#24c7bd">
+  <title>Tambah Data Murid — BIMBEL FUN</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="portal-body">
+  <main class="portal-wrap">
+    <header class="portal-head">
+      <a class="brand" href="index.html"><span class="brand-mark brand-logo" aria-hidden="true"></span><span><strong>BIMBEL <i>FUN</i></strong><small>Make Learning Fun</small></span></a>
+      <a href="portal.html?role=tentor" class="text-link">Portal Tentor</a>
+    </header>
+
+    <section id="loginPanel" class="portal-panel">
+      <span class="eyebrow">FORMULIR TENTOR</span>
+      <h1>Login Tentor</h1>
+      <p class="portal-muted">Masuk menggunakan username dan password Tentor yang diberikan Admin.</p>
+      <form id="loginForm" class="portal-form">
+        <input id="username" type="text" placeholder="Username Tentor" autocomplete="username" required>
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+        <button class="portal-btn" type="submit">Masuk dan Lanjutkan</button>
+      </form>
+      <p id="loginMessage" class="portal-muted" role="status"></p>
+    </section>
+
+    <section id="appPanel" class="portal-hidden">
+      <section class="portal-panel">
+        <div class="portal-head">
+          <div><span class="eyebrow">FORMULIR DATA MURID</span><h1>Tambah Data Murid</h1><p id="welcome" class="portal-muted"></p></div>
+          <button id="logoutBtn" class="portal-btn" type="button">Keluar</button>
+        </div>
+        <p class="portal-muted">Data yang disimpan otomatis ditautkan ke akun Tentor yang sedang login. Data biaya dan pembayaran tetap dikelola Admin.</p>
+        <form id="studentForm" class="admin-form">
+          <label>Nama lengkap murid *<input name="full_name" type="text" maxlength="150" required autocomplete="name" placeholder="Ketik nama lengkap murid"></label>
+          <label>Jenis kelamin
+            <select name="gender"><option value="">Pilih jenis kelamin</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select>
+          </label>
+          <label>Jenjang pendidikan
+            <select name="education_level"><option value="">Pilih jenjang</option><option value="PAUD">PAUD</option><option value="TK A">TK A</option><option value="TK B">TK B</option><option value="SD">SD</option><option value="SMP">SMP</option><option value="SMA">SMA</option></select>
+          </label>
+          <label>Nama sekolah<input name="school_name" type="text" placeholder="Nama sekolah"></label>
+          <label>Nama orang tua / wali<input name="guardian_name" type="text" placeholder="Nama orang tua atau wali"></label>
+          <label>Nomor HP orang tua / wali<input name="guardian_phone" type="tel" inputmode="tel" placeholder="Contoh: 08xxxxxxxxxx"></label>
+          <label>Alamat murid<textarea name="address" rows="3" placeholder="Alamat lengkap murid"></textarea></label>
+          <button class="portal-btn" id="saveBtn" type="submit">Simpan Data Murid</button>
+          <p id="formMessage" class="portal-muted" role="status"></p>
+        </form>
+      </section>
+      <section class="portal-panel">
+        <h2>Data Murid yang Saya Daftarkan</h2>
+        <p class="portal-muted">Daftar ini hanya menampilkan murid yang terhubung dengan akun Tentor Anda.</p>
+        <div style="overflow:auto"><table class="portal-table"><thead><tr><th>Nama Murid</th><th>Jenjang</th><th>Sekolah</th><th>Orang Tua / Wali</th></tr></thead><tbody id="myStudents"><tr><td colspan="4">Memuat data...</td></tr></tbody></table></div>
+      </section>
+    </section>
+  </main>
+  <script src="tambah-murid.js"></script>
+</body>
+</html>
