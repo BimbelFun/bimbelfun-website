@@ -56,7 +56,7 @@ begin
     nullif(trim(coalesce(p_guardian_name, '')), ''),
     nullif(trim(coalesce(p_guardian_phone, '')), ''),
     nullif(trim(coalesce(p_address, '')), ''),
-    'active'
+    'aktif'
   )
   returning id into v_student_id;
 
