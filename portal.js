@@ -17,7 +17,7 @@ const configs={
  classes:{title:"Kelas & Jadwal",table:"classes",fields:[["student_id","Murid","select:students:id:full_name"],["subject","Mata Pelajaran","class-subject"],["class_grade","Kelas","class-grade"],["group_size","Jumlah murid kelompok","group-size"],["class_day","Hari","class-day"],["status","Status"]]},
  tutor_students:{title:"Penugasan Tutor per Murid",table:"tutor_students",fields:[["student_id","Murid","select:students:id:full_name"],["tutor_id","Tentor","select:tutors:id:full_name"]]},
  class_students:{title:"Pendaftaran Murid ke Kelas",table:"class_students",fields:[["class_id","Kelas","select:classes:id:class_name"],["student_id","Murid","select:students:id:full_name"],["joined_at","Tanggal bergabung","date"],["status","Status"]]},
- schedules:{title:"Jadwal Kelas",table:"schedules",fields:[["class_id","Kelas","select:classes:id:class_name"],["subject","Mata pelajaran","subject"],["day_of_week","Hari (1 Senin – 7 Minggu)","number"],["start_time","Jam mulai","time"],["end_time","Jam selesai","time"],["duration_minutes","Durasi per pertemuan","duration"],["location","Lokasi"]] },
+ schedules:{title:"Jadwal Kelas",table:"schedules",fields:[["class_id","Kelas","select:classes:id:class_name"],["subject","Mata pelajaran","subject"],["day_of_week","Hari (0 Minggu – 6 Sabtu)","number"],["start_time","Jam mulai","time"],["end_time","Jam selesai","time"],["duration_minutes","Durasi per pertemuan","duration"],["location","Lokasi"]] },
  student_packages:{title:"Paket Pertemuan Murid",table:"student_packages",fields:[["student_id","Murid","select:students:id:full_name"],["tutor_id","Tentor","select:tutors:id:full_name"],["subject","Mata pelajaran","subject"],["package_meetings","Jumlah pertemuan","package-count"],["price","Harga paket (Rp)","number"],["purchased_at","Tanggal Pembayaran","date"],["expires_at","Tanggal berakhir","date"],["status","Status paket","package-status"],["notes","Catatan"]]},
  invoices:{title:"Tagihan Orang Tua",table:"invoices",fields:[["student_id","Murid","select:students:id:full_name"],["package_id","Paket","select:student_packages:id:subject"],["invoice_number","Nomor tagihan","required"],["amount","Jumlah tagihan (Rp)","number"],["due_date","Jatuh tempo","date"],["status","Status","invoice-status"],["notes","Catatan"]]},
  payments:{title:"Pembayaran",table:"payments",fields:[["student_id","Murid / Tagihan","select:students:id:full_name"],["amount","Jumlah pembayaran (Rp)","number"],["payment_date","Tanggal pembayaran","date"],["payment_method","Metode pembayaran"],["reference","Referensi"],["notes","Catatan"]]},
@@ -50,7 +50,7 @@ async function loadTutor(uid){
  tutorRecord=t;
  const {data:assignments,error:assignmentError}=await db.from("class_tutors").select("classes(id,class_name,student_id,class_grade,class_day,group_size,has_group_learning,students(full_name,school_name,address),schedules(id,day_of_week,start_time,end_time,location,duration_minutes,subject,is_active))").eq("tutor_id",t.id).eq("is_active",true);
  if(assignmentError){showMessage("Gagal memuat jadwal: "+assignmentError.message,true);return}
- const dayNames=["","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"];
+ const dayNames=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
  const directResult=await db.from("tutor_students").select("students(id,full_name,education_level,school_name,address)").eq("tutor_id",t.id);
  const summary=$("tutorAssignmentsSummary");
  if(summary){const classCards=(assignments||[]).map(a=>{const c=a.classes;if(!c)return "";const days=String(c.class_day||"").split(",").map(x=>x.trim()).filter(Boolean).join(", ")||"Jadwal belum diisi";return '<article class="stat-card"><strong>'+esc(c.class_name)+'</strong><span>Kelas: '+esc(c.class_grade||"-")+'</span><span>Hari: '+esc(days)+'</span><span>Kelompok: '+(c.has_group_learning?"Ada":"Tidak ada")+'</span><span>Murid: '+esc(c.students?.full_name||"Kelompok belajar (anggota belum ditentukan)")+'</span><span>Sekolah: '+esc(c.students?.school_name||"-")+'</span><span>Alamat: '+esc(c.students?.address||"-")+'</span></article>'}).join("");const directCards=(directResult.data||[]).map(x=>'<article class="stat-card"><strong>'+esc(x.students?.full_name||"-")+'</strong><span>Penugasan langsung</span><span>Kelas: '+esc(x.students?.education_level||"-")+'</span><span>Sekolah: '+esc(x.students?.school_name||"-")+'</span><span>Alamat: '+esc(x.students?.address||"-")+'</span></article>').join("");summary.innerHTML=classCards+directCards||( '<p class="portal-muted">Belum ada murid atau jadwal yang ditugaskan.</p>');}
@@ -79,7 +79,7 @@ async function loadTutor(uid){
   scheduleSelect.innerHTML='<option value="">'+(sid?(matches.length?'Pilih jadwal/pertemuan':'Belum ada jadwal untuk murid ini'):'Pilih murid dahulu')+'</option>'+
    matches.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.class_name)+' — '+esc(dayNames[s.day_of_week]||"")+' ('+esc(s.duration_minutes||60)+' menit)</option>').join("");
   $("tutorSubject").value="";
-  $("tutorPackage").innerHTML='<option value="">Pilih jadwal dahulu</option>';
+  
   $("checkInBtn").disabled=true;$("checkOutBtn").disabled=true;
   await refreshTutorAttendance();
  };
@@ -91,15 +91,13 @@ async function loadTutor(uid){
 }
 async function loadTutorAttendanceOptions(){
  const s=tutorSchedules.find(x=>x.id===selectedScheduleId);
- const studentSelect=$("tutorStudent"),packageSelect=$("tutorPackage"),subjectSelect=$("tutorSubject");
+ const studentSelect=$("tutorStudent"),subjectSelect=$("tutorSubject");
  const countWrap=$("groupStudentCountWrap");if(countWrap)countWrap.classList.toggle("portal-hidden",!s?.has_group_learning);if(!s?.has_group_learning){const count=$("groupStudentCount");if(count)count.value=""}
- if(!s){packageSelect.innerHTML='<option value="">Pilih jadwal dahulu</option>';return}
+ if(!s)return
  studentSelect.value=s.student_id;
  subjectSelect.value=s.subject||"";
 
- let packageQuery=db.from("student_packages").select("id,subject,package_meetings,used_meetings,status,class_id").eq("student_id",s.student_id).eq("tutor_id",tutorRecord.id).eq("status","active");if(s.subject)packageQuery=packageQuery.eq("subject",s.subject);if(s.class_id)packageQuery=packageQuery.or("class_id.is.null,class_id.eq."+s.class_id);const {data:pkgs,error}=await packageQuery;
- if(error){showMessage("Gagal memuat paket murid: "+error.message,true);return}
- packageSelect.innerHTML='<option value="">Pilih paket</option>'+(pkgs||[]).filter(p=>Number(p.used_meetings||0)<Number(p.package_meetings||0)).map(p=>'<option value="'+esc(p.id)+'">'+p.package_meetings+'x pertemuan — '+esc(p.subject)+' (sisa '+(p.package_meetings-p.used_meetings)+' dari '+p.package_meetings+')'+'</option>').join("");
+
 }
 async function loadTutorHistory(){
  const {data:history,error}=await db.from("attendance_records").select("attendance_date,check_in,check_out,status,subject,student_name_snapshot,class_name_snapshot,duration_minutes_snapshot,schedule_day_snapshot,students(full_name),schedule_id,schedules(duration_minutes,classes(class_name))").eq("tutor_id",tutorRecord.id).order("attendance_date",{ascending:false}).limit(60);
@@ -117,11 +115,11 @@ async function refreshTutorAttendance(){
 }
 function startRealtime(role){
  if(realtimeChannel)db.removeChannel(realtimeChannel);
- const tables=["tutors","students","programs","classes","class_tutors","tutor_students","class_students","schedules","attendance_records","student_packages","invoices","payments","expenses"];
+ const tables=["tutors","students","programs","classes","class_tutors","tutor_students","class_students","schedules","attendance_records","invoices","payments","expenses"];
  realtimeChannel=db.channel("bimbelfun-live-updates");
  for(const table of tables)realtimeChannel=realtimeChannel.on("postgres_changes",{event:"*",schema:"public",table},async()=>{
   if(role==="admin"){await renderAdmin();return}
-  if(["class_tutors","tutor_students","class_students","schedules","tutors","students","student_packages","classes"].includes(table)){await loadTutor(currentUser.id);return}
+  if(["class_tutors","tutor_students","class_students","schedules","tutors","students","classes"].includes(table)){await loadTutor(currentUser.id);return}
   if(table==="attendance_records"){await refreshTutorAttendance();await loadTutorHistory()}
  });
  realtimeChannel.subscribe();
@@ -131,7 +129,7 @@ async function renderAdmin(){
  const root=$("adminContent");
  if(currentView==="dashboard"){
   root.innerHTML='<h2>Ringkasan Data</h2><div class="admin-stats" id="stats">Memuat...</div><p class="portal-muted">Pilih menu di atas untuk mengelola data. Pastikan data awal sudah dimasukkan.</p>';
-  const names=[["Tentor","tutors"],["Murid","students"],["Program","programs"],["Kelas","classes"],["Jadwal","schedules"],["Tutor per Murid","tutor_students"],["Presensi","attendance_records"],["Paket Pertemuan","student_packages"],["Tagihan","invoices"],["Pembayaran","payments"],["Pengeluaran","expenses"]];
+  const names=[["Tentor","tutors"],["Murid","students"],["Program","programs"],["Kelas","classes"],["Jadwal","schedules"],["Tutor per Murid","tutor_students"],["Presensi","attendance_records"],["Tagihan","invoices"],["Pembayaran","payments"],["Pengeluaran","expenses"]];
   const counts=await Promise.all(names.map(x=>countRows(x[1])));
   $("stats").innerHTML=names.map((x,i)=>'<div class="stat-card"><span>'+x[0]+'</span><strong>'+counts[i]+'</strong></div>').join("");
   const [inv,pay,exp]=await Promise.all([db.from("invoices").select("amount"),db.from("payments").select("amount"),db.from("expenses").select("amount")]);
@@ -206,11 +204,11 @@ async function loadRecords(cfg){
  }
  if(cfg.table==="student_packages"){const {data,error}=await db.from("student_packages").select("id,student_id,tutor_id,subject,package_meetings,used_meetings,price,purchased_at,expires_at,status,notes,students(full_name,education_level,school_name),tutors(full_name)").order("created_at",{ascending:false}).limit(250);const head=$("recordHead"),body=$("recordRows");if(error){body.innerHTML='<tr><td>'+esc(error.message)+'</td></tr>';return}head.innerHTML="<tr><th>Murid</th><th>Kelas</th><th>Sekolah</th><th>Tentor</th><th>Mapel</th><th>Pertemuan</th><th>Harga</th><th>Status</th><th>Aksi</th></tr>";body.innerHTML=(data||[]).map(x=>'<tr><td>'+esc(x.students?.full_name||"-")+'</td><td>'+esc(x.students?.education_level||"-")+'</td><td>'+esc(x.students?.school_name||"-")+'</td><td>'+esc(x.tutors?.full_name||"-")+'</td><td>'+esc(x.subject)+'</td><td>'+Number(x.used_meetings||0)+' / '+Number(x.package_meetings||0)+'</td><td>Rp '+Number(x.price||0).toLocaleString("id-ID")+'</td><td>'+esc(x.status)+'</td><td><button class="small-btn" data-edit="'+x.id+'">Ubah</button> <button class="small-btn danger" data-delete="'+x.id+'">Hapus</button></td></tr>').join("")||'<tr><td colspan="9">Belum ada paket.</td></tr>';body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openRecordForm(cfg,data.find(x=>x.id===b.dataset.edit)));body.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(confirm("Hapus paket ini?")){const {error}=await db.from("student_packages").delete().eq("id",b.dataset.delete);if(error)alert(error.message);else await loadRecords(cfg)}});return}
  if(cfg.table==="classes"){
-  const {data,error}=await db.from("classes").select("id,class_name,student_id,subject,class_grade,class_day,group_size,has_group_learning,education_level,learning_mode,status,students(full_name,address),schedules(id,day_of_week,start_time,end_time,subject,duration_minutes,is_active),class_tutors(tutor_id,is_active,tutors(full_name))").order("class_name");
+  const {data,error}=await db.from("classes").select("id,class_name,student_id,subject,class_grade,package_meetings,class_day,group_size,has_group_learning,education_level,learning_mode,status,students(full_name,address),schedules(id,day_of_week,start_time,end_time,subject,duration_minutes,is_active),class_tutors(tutor_id,is_active,tutors(full_name))").order("class_name");
   const head=$("recordHead"),body=$("recordRows");if(error){body.innerHTML='<tr><td>'+esc(error.message)+'</td></tr>';return}
-  head.innerHTML="<tr><th>Murid</th><th>Tentor</th><th>Hari</th><th>Mata Pelajaran</th><th>Kelas</th><th>Kelompok belajar</th><th>Jadwal / Durasi</th><th>Alamat murid</th><th>Aksi</th></tr>";
+  head.innerHTML="<tr><th>Murid</th><th>Tentor</th><th>Hari</th><th>Mata Pelajaran</th><th>Kelas</th><th>Paket Pertemuan</th><th>Kelompok belajar</th><th>Jadwal / Durasi</th><th>Alamat murid</th><th>Aksi</th></tr>";
   const days=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
-  body.innerHTML=(data||[]).length?data.map(r=>{const sch=r.schedules||[];const tutors=(r.class_tutors||[]).map(t=>t.tutors?.full_name).filter(Boolean).join(", ")||"-";return "<tr><td>"+esc(r.students?.full_name||r.class_name)+"</td><td>"+esc(tutors)+"</td><td>"+esc(r.class_day||sch.map(x=>days[Number(x.day_of_week)%7]||"-").join(", ")||"-")+"</td><td>"+esc(r.subject||sch.map(x=>x.subject).filter(Boolean).join(", ")||"-")+"</td><td>"+esc(r.class_grade||r.education_level||"-")+"</td><td>"+(r.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+esc(sch.filter(x=>x.is_active!==false).map(x=>days[Number(x.day_of_week)%7]+" · "+(x.duration_minutes||60)+" menit").join(", ")||"-")+"</td><td>"+esc(r.students?.address||"-")+"</td><td><button class=\"small-btn\" data-edit=\""+r.id+"\">Ubah</button></td></tr>"}).join(""):'<tr><td colspan="7">Belum ada data jadwal.</td></tr>';
+  body.innerHTML=(data||[]).length?data.map(r=>{const sch=r.schedules||[];const tutors=(r.class_tutors||[]).map(t=>t.tutors?.full_name).filter(Boolean).join(", ")||"-";return "<tr><td>"+esc(r.students?.full_name||r.class_name)+"</td><td>"+esc(tutors)+"</td><td>"+esc(r.class_day||sch.map(x=>days[Number(x.day_of_week)%7]||"-").join(", ")||"-")+"</td><td>"+esc(r.subject||sch.map(x=>x.subject).filter(Boolean).join(", ")||"-")+"</td><td>"+esc(r.class_grade||r.education_level||"-")+"</td><td>"+esc(r.package_meetings?(r.package_meetings+" kali"):"-")+"</td><td>"+(r.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+esc(sch.filter(x=>x.is_active!==false).map(x=>days[Number(x.day_of_week)%7]+" · "+(x.duration_minutes||60)+" menit").join(", ")||"-")+"</td><td>"+esc(r.students?.address||"-")+"</td><td><button class=\"small-btn\" data-edit=\""+r.id+"\">Ubah</button></td></tr>"}).join(""):'<tr><td colspan="7">Belum ada data jadwal.</td></tr>';
   body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openRecordForm(cfg,data.find(r=>r.id===b.dataset.edit)));return;
  }
  if(cfg.table==="tutor_students"){const {data,error}=await db.from("tutor_students").select("id,student_id,tutor_id,students(full_name),tutors(full_name)").order("created_at",{ascending:false}).limit(250);const head=$("recordHead"),body=$("recordRows");if(error){body.innerHTML='<tr><td>'+esc(error.message)+'</td></tr>';return}head.innerHTML="<tr><th>Nama Murid</th><th>Nama Tentor</th><th>Aksi</th></tr>";body.innerHTML=(data||[]).slice().sort((a,b)=>String(a.tutors?.full_name||"").localeCompare(String(b.tutors?.full_name||""),"id")||String(a.students?.full_name||"").localeCompare(String(b.students?.full_name||""),"id")).map(x=>'<tr><td>'+esc(x.students?.full_name||"-")+'</td><td>'+esc(x.tutors?.full_name||"-")+'</td><td><button class="small-btn" data-edit="'+x.id+'">Edit</button> <button class="small-btn danger" data-delete="'+x.id+'">Hapus</button></td></tr>').join("")||'<tr><td colspan="3">Belum ada penugasan.</td></tr>';body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openRecordForm(cfg,data.find(x=>x.id===b.dataset.edit)));body.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(confirm("Hapus penugasan ini?")){const {error}=await db.from("tutor_students").delete().eq("id",b.dataset.delete);if(error)alert(error.message);else await loadRecords(cfg)}});return}
@@ -239,7 +237,7 @@ async function fieldControl(f,value,table){
 }
 async function openClassScheduleForm(cfg,row=null){
  editId=row?.id||null;
- const dayNames={1:"Senin",2:"Selasa",3:"Rabu",4:"Kamis",5:"Jumat",6:"Sabtu",7:"Minggu"};
+ const dayNames={0:"Minggu",1:"Senin",2:"Selasa",3:"Rabu",4:"Kamis",5:"Jumat",6:"Sabtu"};
  const [tutorRows,assignmentRows]=await Promise.all([
   db.from("tutors").select("id,full_name").order("full_name"),
   db.from("tutor_students").select("tutor_id,student_id,students(id,full_name)").limit(1000)
@@ -252,11 +250,15 @@ async function openClassScheduleForm(cfg,row=null){
  const chosenDays=days.length?days:fallbackDays;
  const firstSchedule=activeSchedules[0]||row?.schedules?.[0]||{};
  const subjects=["Calistung","All Mapel","English Course","Mengaji","Kreativitas"];
+ const classGrades=["PAUD","TK A","TK B",...Array.from({length:6},(_,i)=>"SD Kelas "+(i+1)),...Array.from({length:3},(_,i)=>"SMP Kelas "+(i+7)),...Array.from({length:3},(_,i)=>"SMA Kelas "+(i+10)),"Kelompok Belajar"];
+ const packageMeetings=[4,8,12,16];
  const opts=(items,value,label)=>items.map(x=>'<option value="'+esc(x[value])+'" '+(String(x[value])===String(label)?"selected":"")+'>'+esc(x[label])+'</option>').join("");
  $("recordFormWrap").innerHTML='<form id="recordForm" class="admin-form"><h3>'+(row?"Ubah Kelas & Jadwal":"Tambah Kelas & Jadwal")+'</h3>'+
  '<label>Tentor<select id="classTutor" name="tutor_id" required><option value="">Pilih Tentor</option>'+tutorRows.data.map(t=>'<option value="'+esc(t.id)+'" '+(t.id===currentTutor?"selected":"")+'>'+esc(t.full_name)+'</option>').join("")+'</select></label>'+
  '<label>Murid<select id="classStudent" name="student_id" required><option value="">Pilih Tentor terlebih dahulu</option></select></label>'+
- '<label>Mata Pelajaran<select id="classSubject" name="subject" required><option value="">Pilih mata pelajaran</option>'+subjects.map(v=>'<option '+(v===(row?.subject||"")?"selected":"")+'>'+esc(v)+'</option>').join("")+'</select></label>'+
+ '<label>Mata Pelajaran<select id="classSubject" name="subject" required><option value="">Pilih mata pelajaran</option>'+subjects.map(v=>'<option value="'+esc(v)+'" '+(v===(row?.subject||"")?"selected":"")+'>'+esc(v)+'</option>').join("")+'</select></label>'+
+ '<label>Kelas<select name="class_grade" required><option value="">Pilih kelas</option>'+classGrades.map(v=>'<option value="'+esc(v)+'" '+(v===(row?.class_grade||row?.education_level||"")?"selected":"")+'>'+esc(v)+'</option>').join("")+'</select></label>'+
+ '<label>Paket Pertemuan<select name="package_meetings" required>'+packageMeetings.map(v=>'<option value="'+v+'" '+(Number(row?.package_meetings||4)===v?"selected":"")+'>'+v+' kali pertemuan</option>').join("")+'</select></label>'+
 
  '<label>Kelompok belajar<select name="has_group_learning" required><option value="false" '+(!row?.has_group_learning?"selected":"")+'>Tidak ada</option><option value="true" '+(row?.has_group_learning?"selected":"")+'>Ada</option></select></label>'+
  '<label>Hari belajar (pilih satu atau beberapa)<select id="classDays" name="days" multiple size="5" required>'+Object.entries(dayNames).map(([n,v])=>'<option value="'+n+'" '+(chosenDays.includes(Number(n))?"selected":"")+'>'+v+'</option>').join("")+'</select></label>'+
@@ -293,7 +295,7 @@ async function openClassScheduleForm(cfg,row=null){
    p_student_id:fd.get("student_id"),
    p_tutor_id:fd.get("tutor_id"),
    p_subject:fd.get("subject"),
-   p_class_grade:null,
+   p_class_grade:fd.get("class_grade"),
    p_group_size:null,
    p_days:days,
    p_duration_minutes:Number(fd.get("duration_minutes")),
@@ -301,10 +303,10 @@ async function openClassScheduleForm(cfg,row=null){
    p_package_id:null
   });
   if(result.error){alert("Gagal menyimpan Kelas & Jadwal: "+result.error.message);return}
-  const groupUpdate=await db.from("classes").update({has_group_learning:hasGroupLearning,group_size:null}).eq("id",result.data);
+  const groupUpdate=await db.from("classes").update({has_group_learning:hasGroupLearning,group_size:null,package_meetings:Number(fd.get("package_meetings"))}).eq("id",result.data);
   if(groupUpdate.error){alert("Jadwal tersimpan, tetapi pilihan Kelompok belajar gagal diperbarui: "+groupUpdate.error.message);return}
   editId=null;$("recordFormWrap").innerHTML="";
-  alert("Kelas dan jadwal berhasil disinkronkan dengan penugasan Tentor dan paket murid.");
+  alert("Kelas dan jadwal berhasil disimpan.");
   await loadRecords(cfg);
  };
 }
@@ -418,7 +420,7 @@ $("loginForm").addEventListener("submit",async e=>{
  await loadSession(selectedLoginRole);
 });
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});
-$("checkInBtn").addEventListener("click",async()=>{if(!tutorRecord||!selectedScheduleId)return;if(!$("tutorStudent").value){showMessage("Pilih murid yang diajar terlebih dahulu.",true);return}if(!$("tutorPackage").value){showMessage("Pilih paket pertemuan murid terlebih dahulu.",true);return}const schedule=tutorSchedules.find(x=>x.id===selectedScheduleId);const groupCount=$("groupStudentCount").value;if(schedule?.has_group_learning&&(!groupCount||Number(groupCount)<1||!Number.isInteger(Number(groupCount)))){showMessage("Jadwal ini memiliki kelompok belajar. Isi jumlah murid kelompok terlebih dahulu.",true);$("groupStudentCount").focus();return}const {error}=await db.from("attendance_records").insert({tutor_id:tutorRecord.id,schedule_id:selectedScheduleId,attendance_date:today(),check_in:new Date().toISOString(),status:"hadir",student_id:$("tutorStudent").value||null,package_id:$("tutorPackage").value||null,subject:$("tutorSubject").value||null,teaching_address:schedule?.student_address||null,student_name_snapshot:schedule?.student_name||null,class_name_snapshot:schedule?.class_name||null,schedule_day_snapshot:schedule?.day_of_week||null,duration_minutes_snapshot:schedule?.duration_minutes||null,group_student_count:schedule?.has_group_learning?Number(groupCount):null});if(error){showMessage(error.message,true);return}showMessage("Presensi masuk tersimpan.");await refreshTutorAttendance()});
+$("checkInBtn").addEventListener("click",async()=>{if(!tutorRecord||!selectedScheduleId)return;if(!$("tutorStudent").value){showMessage("Pilih murid yang diajar terlebih dahulu.",true);return}const schedule=tutorSchedules.find(x=>x.id===selectedScheduleId);const groupCount=$("groupStudentCount").value;if(schedule?.has_group_learning&&(!groupCount||Number(groupCount)<1||!Number.isInteger(Number(groupCount)))){showMessage("Jadwal ini memiliki kelompok belajar. Isi jumlah murid kelompok terlebih dahulu.",true);$("groupStudentCount").focus();return}const {error}=await db.from("attendance_records").insert({tutor_id:tutorRecord.id,schedule_id:selectedScheduleId,attendance_date:today(),check_in:new Date().toISOString(),status:"hadir",student_id:$("tutorStudent").value||null,subject:$("tutorSubject").value||null,teaching_address:schedule?.student_address||null,student_name_snapshot:schedule?.student_name||null,class_name_snapshot:schedule?.class_name||null,schedule_day_snapshot:schedule?.day_of_week||null,duration_minutes_snapshot:schedule?.duration_minutes||null,group_student_count:schedule?.has_group_learning?Number(groupCount):null});if(error){showMessage(error.message,true);return}showMessage("Presensi masuk tersimpan.");await refreshTutorAttendance()});
 $("checkOutBtn").addEventListener("click",async()=>{if(!tutorRecord||!selectedScheduleId)return;const {error}=await db.from("attendance_records").update({check_out:new Date().toISOString()}).eq("tutor_id",tutorRecord.id).eq("schedule_id",selectedScheduleId).eq("student_id",$("tutorStudent").value).eq("attendance_date",today());if(error){showMessage(error.message,true);return}showMessage("Presensi pulang tersimpan.");await refreshTutorAttendance()});
 db.auth.onAuthStateChange((_event,session)=>{if(!session){currentUser=null;if(realtimeChannel){db.removeChannel(realtimeChannel);realtimeChannel=null;}$("appPanel").classList.add("portal-hidden");if(selectedLoginRole)$("loginPanel").classList.remove("portal-hidden")}});
 (async()=>{$("appPanel").classList.add("portal-hidden");if(selectedLoginRole){$("loginPanel").classList.remove("portal-hidden");await loadSession(selectedLoginRole);}else{$("loginPanel").classList.add("portal-hidden");loginMessage("Jenis login tidak ditemukan. Gunakan tautan login dari halaman utama.");}})();
