@@ -124,3 +124,27 @@
 .bf-submit-video label{flex:1;min-width:220px}
 .bf-feature-card input,.bf-feature-card select,.bf-feature-card textarea{max-width:100%}
 @media(max-width:640px){.bf-modal{padding:14px}.bf-tutor-nav button{flex:1 1 42%;font-size:13px}.bf-filter label{width:100%}.bf-submit-video label{width:100%}}
+
+
+/* Bimbel Fun: compact monthly reports and grouped tutor-student list */
+.tutor-student-group{border:1px solid #e2e9e5;border-radius:11px;padding:13px;background:#fbfdfb}
+.tutor-student-group summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.tutor-student-group summary::-webkit-details-marker{display:none}
+.tutor-student-group summary::after{content:"▾";color:#168f8a;font-size:18px}
+.tutor-student-group[open] summary::after{content:"▴"}
+.tutor-student-count{margin-left:auto;border-radius:99px;background:#e5f7f2;color:#167b59;padding:5px 10px;font-size:12px;font-weight:700}
+.tutor-student-list{padding:12px 0 0}
+.tutor-student-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 4px;border-top:1px solid #edf0ee;font-size:13px}
+.report-toolbar{display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap;margin:18px 0}
+.report-toolbar label{display:grid;gap:6px;font-size:12px;font-weight:700}
+.report-toolbar select{min-width:190px;padding:11px;border:1px solid #ccd6d1;border-radius:8px;background:#fff;font:inherit}
+.report-period{display:inline-flex;padding:8px 12px;border-radius:99px;font-size:12px;font-weight:700}
+.report-period.archived{background:#eaf1ed;color:#52665b}
+.report-period.current{background:#e2f7f2;color:#167b59}
+.report-section{margin-top:24px}
+.report-section h3{font-family:'Space Grotesk',sans-serif;margin-bottom:12px}
+.report-table-wrap{overflow:auto;margin:12px 0;border:1px solid #e8ece9;border-radius:10px}
+.report-table-wrap .portal-table{background:#fff}
+.report-footnote{margin-top:20px;line-height:1.7}
+@media(max-width:600px){.tutor-student-item{align-items:flex-start;flex-direction:column}.report-toolbar{align-items:stretch}.report-toolbar select{width:100%}}
+@media print{.admin-sidebar,.portal-head button,.report-toolbar .portal-actions{display:none!important}.portal-body{background:#fff}.portal-panel,.admin-content{box-shadow:none;border:0}.report-table-wrap{overflow:visible}.portal-table{font-size:10px}}
