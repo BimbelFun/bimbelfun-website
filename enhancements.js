@@ -354,10 +354,13 @@ async function loadAdminClasses(cfg){
  const grouped=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,"id"));
  body.innerHTML=grouped.map(g=>{
   const items=g.items.sort((a,b)=>a.student.localeCompare(b.student,"id")||Number(a.s.day_of_week)-Number(b.s.day_of_week));
-  const cell=fn=>items.map(({c,s,student})=>safe(fn(c,s,student))).join("<br>");
-  const actions=items.map(({c,s})=>"<div class='schedule-row-actions'><button class='small-btn' data-class-edit='"+c.id+"'>Ubah</button> <button class='small-btn danger' data-schedule-delete='"+s.id+"'>Hapus jadwal</button></div>").join("");
   const days=[...g.days].sort((a,b)=>dayOrder.get(a)-dayOrder.get(b)).join(", ")||"-";
-  return "<tr><td>"+safe(g.name)+"</td><td>"+cell((c,s,student)=>student)+"</td><td>"+safe(days)+"</td><td>"+cell((c,s)=>s.subject||c.subject||"-")+"</td><td>"+cell(c=>c.class_grade||"-")+"</td><td>"+cell(c=>c.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+cell((c,s)=>(s.duration_minutes||60)+" menit")+"</td><td>"+cell(c=>c.students?.address||"-")+"</td><td>"+actions+"</td></tr>";
+  return items.map(({c,s,student},index)=>{
+   const tutorCell=index===0?"<td rowspan='"+items.length+"'>"+safe(g.name)+"</td>":"";
+   const dayCell=index===0?"<td rowspan='"+items.length+"'>"+safe(days)+"</td>":"";
+   const actions="<div class='schedule-row-actions'><button class='small-btn' data-class-edit='"+c.id+"'>Ubah</button> <button class='small-btn danger' data-schedule-delete='"+s.id+"'>Hapus jadwal</button></div>";
+   return "<tr>"+tutorCell+"<td>"+safe(student)+"</td>"+dayCell+"<td>"+safe(s.subject||c.subject||"-")+"</td><td>"+safe(c.class_grade||"-")+"</td><td>"+safe(c.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+safe((s.duration_minutes||60)+" menit")+"</td><td>"+safe(c.students?.address||"-")+"</td><td>"+actions+"</td></tr>";
+  }).join("");
  }).join("")||"<tr><td colspan='9'>Belum ada jadwal.</td></tr>";
  body.querySelectorAll("[data-class-edit]").forEach(b=>b.onclick=()=>baseOpenRecordForm(cfg,(data||[]).find(c=>c.id===b.dataset.classEdit)));
  body.querySelectorAll("[data-schedule-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Nonaktifkan jadwal ini? Riwayat presensi tetap disimpan."))return;const {error}=await db.from("schedules").update({is_active:false}).eq("id",b.dataset.scheduleDelete);if(error)alert("Gagal menghapus jadwal: "+error.message);else await loadAdminClasses(cfg);});
