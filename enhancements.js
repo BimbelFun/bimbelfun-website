@@ -336,16 +336,29 @@ async function loadAdminClasses(cfg){
  const {data,error}=await db.from("classes").select("id,class_name,student_id,subject,class_grade,class_day,has_group_learning,students(full_name,address),class_students(student_id,status,students(full_name)),schedules(id,day_of_week,subject,duration_minutes,is_active),class_tutors(tutor_id,is_active,tutors(full_name))").limit(1000);
  const head=byId("recordHead"),body=byId("recordRows");if(error){body.innerHTML="<tr><td>"+safe(error.message)+"</td></tr>";return;}
  head.innerHTML="<tr><th>Tentor</th><th>Murid</th><th>Hari</th><th>Mapel</th><th>Kelas</th><th>Kelompok belajar</th><th>Durasi</th><th>Alamat murid</th><th>Aksi</th></tr>";
- const rows=[];
+ const groups=new Map(),dayNames=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
  (data||[]).forEach(c=>{
-  const tutor=(c.class_tutors||[]).filter(x=>x.is_active!==false).map(x=>x.tutors?.full_name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"id")).join(", ")||"-";
+  const assigned=(c.class_tutors||[]).filter(x=>x.is_active!==false&&x.tutors?.full_name);
+  const tutors=assigned.length?assigned:[{tutor_id:"unassigned",tutors:{full_name:"-"}}];
   const active=(c.schedules||[]).filter(s=>s.is_active!==false);
   const memberNames=(c.class_students||[]).filter(z=>!["inactive","nonaktif","removed"].includes(String(z.status||"active").toLowerCase())).map(z=>z.students?.full_name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"id"));
   const student=memberNames.length?memberNames.join(", "):(c.students?.full_name||c.class_name||"-");
-  active.forEach(s=>rows.push({c,s,tutor,student}));
+  tutors.forEach(t=>{
+   const key=t.tutor_id||"unassigned";
+   if(!groups.has(key))groups.set(key,{name:t.tutors?.full_name||"-",items:[],days:new Set()});
+   const g=groups.get(key);
+   active.forEach(s=>{const day=dayNames[Number(s.day_of_week)];if(day)g.days.add(day);g.items.push({c,s,student});});
+  });
  });
- rows.sort((a,b)=>a.tutor.localeCompare(b.tutor,"id")||a.student.localeCompare(b.student,"id")||Number(a.s?.day_of_week||0)-Number(b.s?.day_of_week||0));
- body.innerHTML=rows.map(({c,s,tutor,student})=>"<tr><td>"+safe(tutor)+"</td><td>"+safe(student)+"</td><td>"+(s?safe(dayLabel(s.day_of_week)):"-")+"</td><td>"+safe(s?.subject||c.subject||"-")+"</td><td>"+safe(c.class_grade||"-")+"</td><td>"+(c.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+(s?s.duration_minutes+" menit":"-")+"</td><td>"+safe(c.students?.address||"-")+"</td><td><button class='small-btn' data-class-edit='"+c.id+"'>Ubah</button> "+(s?"<button class='small-btn danger' data-schedule-delete='"+s.id+"'>Hapus jadwal</button>":"")+"</td></tr>").join("")||"<tr><td colspan='9'>Belum ada jadwal.</td></tr>";
+ const dayOrder=new Map(dayNames.map((d,i)=>[d,i]));
+ const grouped=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,"id"));
+ body.innerHTML=grouped.map(g=>{
+  const items=g.items.sort((a,b)=>a.student.localeCompare(b.student,"id")||Number(a.s.day_of_week)-Number(b.s.day_of_week));
+  const cell=fn=>items.map(({c,s,student})=>safe(fn(c,s,student))).join("<br>");
+  const actions=items.map(({c,s})=>"<div class='schedule-row-actions'><button class='small-btn' data-class-edit='"+c.id+"'>Ubah</button> <button class='small-btn danger' data-schedule-delete='"+s.id+"'>Hapus jadwal</button></div>").join("");
+  const days=[...g.days].sort((a,b)=>dayOrder.get(a)-dayOrder.get(b)).join(", ")||"-";
+  return "<tr><td>"+safe(g.name)+"</td><td>"+cell((c,s,student)=>student)+"</td><td>"+safe(days)+"</td><td>"+cell((c,s)=>s.subject||c.subject||"-")+"</td><td>"+cell(c=>c.class_grade||"-")+"</td><td>"+cell(c=>c.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+cell((c,s)=>(s.duration_minutes||60)+" menit")+"</td><td>"+cell(c=>c.students?.address||"-")+"</td><td>"+actions+"</td></tr>";
+ }).join("")||"<tr><td colspan='9'>Belum ada jadwal.</td></tr>";
  body.querySelectorAll("[data-class-edit]").forEach(b=>b.onclick=()=>baseOpenRecordForm(cfg,(data||[]).find(c=>c.id===b.dataset.classEdit)));
  body.querySelectorAll("[data-schedule-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Nonaktifkan jadwal ini? Riwayat presensi tetap disimpan."))return;const {error}=await db.from("schedules").update({is_active:false}).eq("id",b.dataset.scheduleDelete);if(error)alert("Gagal menghapus jadwal: "+error.message);else await loadAdminClasses(cfg);});
 }
