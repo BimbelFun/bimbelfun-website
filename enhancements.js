@@ -333,7 +333,7 @@ function setupTutorWorkspace(){
 }
 loadTutor=async function(uid){await baseLoadTutor(uid);setupTutorWorkspace();};
 async function loadAdminClasses(cfg){
- const {data,error}=await db.from("classes").select("id,class_name,student_id,subject,class_grade,class_day,has_group_learning,students(full_name,address),class_students(student_id,status,students(full_name)),schedules(id,day_of_week,subject,duration_minutes,is_active),class_tutors(tutor_id,is_active,tutors(full_name))").limit(1000);
+ const {data,error}=await db.from("classes").select("id,class_name,student_id,subject,class_grade,class_day,has_group_learning,students(full_name,address),class_students(student_id,status,students(full_name,address)),schedules(id,day_of_week,subject,duration_minutes,is_active),class_tutors(tutor_id,is_active,tutors(full_name))").limit(1000);
  const head=byId("recordHead"),body=byId("recordRows");if(error){body.innerHTML="<tr><td>"+safe(error.message)+"</td></tr>";return;}
  head.innerHTML="<tr><th>Tentor</th><th>Murid</th><th>Hari</th><th>Mapel</th><th>Kelas</th><th>Kelompok belajar</th><th>Durasi</th><th>Alamat murid</th><th>Aksi</th></tr>";
  const groups=new Map(),dayNames=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -341,25 +341,32 @@ async function loadAdminClasses(cfg){
   const assigned=(c.class_tutors||[]).filter(x=>x.is_active!==false&&x.tutors?.full_name);
   const tutors=assigned.length?assigned:[{tutor_id:"unassigned",tutors:{full_name:"-"}}];
   const active=(c.schedules||[]).filter(s=>s.is_active!==false);
-  const memberNames=(c.class_students||[]).filter(z=>!["inactive","nonaktif","removed"].includes(String(z.status||"active").toLowerCase())).map(z=>z.students?.full_name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"id"));
-  const student=memberNames.length?memberNames.join(", "):(c.students?.full_name||c.class_name||"-");
+  if(!active.length)return;
+  const members=(c.class_students||[])
+   .filter(z=>!["inactive","nonaktif","removed"].includes(String(z.status||"active").toLowerCase()))
+   .map(z=>({name:z.students?.full_name,address:z.students?.address}))
+   .filter(z=>z.name)
+   .sort((a,b)=>a.name.localeCompare(b.name,"id"));
+  if(!members.length)members.push({name:c.students?.full_name||c.class_name||"-",address:c.students?.address||""});
   tutors.forEach(t=>{
    const key=t.tutor_id||"unassigned";
    if(!groups.has(key))groups.set(key,{name:t.tutors?.full_name||"-",items:[],days:new Set()});
    const g=groups.get(key);
-   active.forEach(s=>{const day=dayNames[Number(s.day_of_week)];if(day)g.days.add(day);g.items.push({c,s,student});});
+   active.forEach(s=>{const day=dayNames[Number(s.day_of_week)];if(day)g.days.add(day);});
+   members.forEach(student=>g.items.push({c,schedules:active,student}));
   });
  });
  const dayOrder=new Map(dayNames.map((d,i)=>[d,i]));
  const grouped=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,"id"));
  body.innerHTML=grouped.map(g=>{
-  const items=g.items.sort((a,b)=>a.student.localeCompare(b.student,"id")||Number(a.s.day_of_week)-Number(b.s.day_of_week));
+  const items=g.items.sort((a,b)=>a.student.name.localeCompare(b.student.name,"id")||String(a.c.class_name||"").localeCompare(String(b.c.class_name||""),"id"));
   const days=[...g.days].sort((a,b)=>dayOrder.get(a)-dayOrder.get(b)).join(", ")||"-";
-  return items.map(({c,s,student},index)=>{
-   const tutorCell=index===0?"<td rowspan='"+items.length+"'>"+safe(g.name)+"</td>":"";
+  return items.map(({c,schedules,student},index)=>{
    const dayCell=index===0?"<td rowspan='"+items.length+"'>"+safe(days)+"</td>":"";
-   const actions="<div class='schedule-row-actions'><button class='small-btn' data-class-edit='"+c.id+"'>Ubah</button> <button class='small-btn danger' data-schedule-delete='"+s.id+"'>Hapus jadwal</button></div>";
-   return "<tr>"+tutorCell+"<td>"+safe(student)+"</td>"+dayCell+"<td>"+safe(s.subject||c.subject||"-")+"</td><td>"+safe(c.class_grade||"-")+"</td><td>"+safe(c.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+safe((s.duration_minutes||60)+" menit")+"</td><td>"+safe(c.students?.address||"-")+"</td><td>"+actions+"</td></tr>";
+   const subjects=[...new Set(schedules.map(s=>s.subject||c.subject||"-"))].join(", ");
+   const durations=[...new Set(schedules.map(s=>(s.duration_minutes||60)+" menit"))].join(", ");
+   const actions="<div class='schedule-row-actions'><button class='small-btn' data-class-edit='"+c.id+"'>Ubah</button> "+schedules.map(s=>"<button class='small-btn danger' data-schedule-delete='"+s.id+"'>Hapus jadwal · "+safe(dayNames[Number(s.day_of_week)]||"")+"</button>").join(" ")+"</div>";
+   return "<tr><td>"+safe(g.name)+"</td><td>"+safe(student.name)+"</td>"+dayCell+"<td>"+safe(subjects)+"</td><td>"+safe(c.class_grade||"-")+"</td><td>"+safe(c.has_group_learning?"Ada":"Tidak ada")+"</td><td>"+safe(durations)+"</td><td>"+safe(student.address||c.students?.address||"-")+"</td><td>"+actions+"</td></tr>";
   }).join("");
  }).join("")||"<tr><td colspan='9'>Belum ada jadwal.</td></tr>";
  body.querySelectorAll("[data-class-edit]").forEach(b=>b.onclick=()=>baseOpenRecordForm(cfg,(data||[]).find(c=>c.id===b.dataset.classEdit)));
