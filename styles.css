@@ -156,3 +156,66 @@ body:has(#tutorPanel:not(.portal-hidden)){padding-bottom:calc(94px + env(safe-ar
 .bf-tutor-nav button.active{background:#e4f7f4;color:#087f78}
 .bf-tutor-nav-icon{font-size:21px;line-height:1.15}
 @media(max-width:520px){.bf-tutor-nav{gap:1px;padding-left:3px;padding-right:3px}.bf-tutor-nav button{font-size:9px;overflow-wrap:anywhere}.bf-tutor-nav-icon{font-size:20px}}
+
+
+/* Tutor dashboard: colorful, responsive learning workspace */
+body:has(#tutorPanel:not(.portal-hidden)){background:linear-gradient(145deg,#f1fbf8 0%,#f7f3ff 48%,#fff8ef 100%);color:#263b3a}
+body:has(#tutorPanel:not(.portal-hidden)) .portal-wrap{max-width:1100px;margin:22px auto;padding:0 16px}
+body:has(#tutorPanel:not(.portal-hidden)) #appPanel>.portal-panel:first-child{background:linear-gradient(115deg,#dff8ef,#eee8ff 62%,#fff0df);border:1px solid #e4e9e8;border-radius:22px;padding:17px 20px;margin-bottom:14px;box-shadow:0 8px 28px rgba(54,82,78,.08)}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel{background:transparent;border:0;box-shadow:none;padding:0;margin:0}
+body:has(#tutorPanel:not(.portal-hidden)) #logoutBtn{background:#fff;color:#4e5e5a;border:1px solid #dce8e3}
+.bf-tutor-dashboard{padding:0!important;margin:0 0 20px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.bf-tutor-welcome{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:25px 26px;border-radius:22px;background:linear-gradient(115deg,#c9f3e5,#e4ddff 65%,#ffe5d6);border:1px solid #d9e9e4;margin:10px 0 18px}
+.bf-tutor-welcome h2{font-size:clamp(23px,4vw,32px);margin:8px 0;color:#263b3a}
+.bf-tutor-welcome p{margin:0;color:#526a65;font-size:14px}
+.bf-tutor-kicker{font-size:10px;letter-spacing:.14em;font-weight:800;color:#498c7a}
+.bf-tutor-welcome-mark{font-size:66px;color:#fff;text-shadow:0 5px 18px #7f9f9a55}
+.bf-tutor-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 17px}
+.bf-tutor-stat{display:grid;grid-template-columns:42px 1fr;align-items:center;column-gap:10px;padding:16px;border:1px solid #e7e8e8;border-radius:18px;box-shadow:0 7px 20px rgba(47,75,70,.05)}
+.bf-tutor-stat small{font-size:12px;color:#5d6d69}.bf-tutor-stat strong{grid-column:2;font-size:30px;line-height:1.1;color:#263b3a}
+.bf-stat-icon{grid-row:span 2;width:40px;height:40px;display:grid;place-items:center;border-radius:13px;background:#ffffffa8;font-size:21px}
+.bf-stat-mint{background:#dcf7ed}.bf-stat-lilac{background:#eee8ff}.bf-stat-peach{background:#ffe8df}.bf-stat-yellow{background:#fff3cc}
+.bf-tutor-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.bf-tutor-chart-card{background:#fff;border:1px solid #e7ece9;border-radius:18px;padding:19px;box-shadow:0 7px 20px rgba(47,75,70,.045);min-width:0}
+.bf-tutor-chart-card h3{font-size:16px;margin:0 0 18px;color:#304946}
+.bf-gender-chart-wrap{display:flex;align-items:center;justify-content:center;gap:25px;min-height:155px;flex-wrap:wrap}
+.bf-donut{width:142px;height:142px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#65c7a6 0 var(--male,0%),#a994e9 var(--male,0%) 100%);position:relative}
+.bf-donut:before{content:"";position:absolute;inset:17px;border-radius:50%;background:#fff}
+.bf-donut span{position:relative;z-index:1;font-size:22px;font-weight:800;color:#344b46}
+.bf-chart-legend{display:grid;gap:12px;font-size:12px;color:#64736f}
+.bf-chart-legend span{display:flex;align-items:center;gap:8px}.bf-chart-legend b{margin-left:auto;color:#344b46}
+.bf-legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block}.bf-legend-dot.male{background:#65c7a6}.bf-legend-dot.female{background:#a994e9}.bf-legend-dot.unknown{background:#e5bd69}
+.bf-class-chart{display:grid;gap:14px}.bf-class-bar-row>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:6px;color:#52635e}.bf-class-bar-row b{white-space:nowrap;color:#344b46}
+.bf-class-bar-track{height:9px;background:#f0f2f1;border-radius:99px;overflow:hidden}.bf-class-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#65c7a6,#a994e9)}
+.bf-tutor-dashboard-note{margin:15px 0 0;padding:14px 17px;border-radius:14px;background:#fff6dc;color:#78643c;font-size:13px}
+#tutorAssignmentsSummary{display:block!important;background:transparent;border:0;padding:0;margin:0;box-shadow:none}
+.bf-student-directory-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.bf-student-directory-head h2{margin:6px 0;font-size:23px;color:#304946}
+.bf-student-directory-head p{margin:0;color:#73817c;font-size:13px}
+.bf-directory-count{background:#e0f5eb;color:#267b5f;border-radius:99px;padding:8px 13px;font-size:12px;font-weight:800}
+.bf-tutor-student-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.bf-tutor-student-button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:14px;border:1px solid #e5ece8;border-radius:16px;background:#fff;box-shadow:0 5px 16px rgba(47,75,70,.04);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.bf-tutor-student-button:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(47,75,70,.09)}
+.bf-student-avatar{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,#d5f4e7,#e9e1ff);font-size:18px;font-weight:800;color:#43816d}
+.bf-student-name{display:grid;gap:4px;min-width:0}.bf-student-name strong{color:#304946;font-size:14px}.bf-student-name small{color:#84918c;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bf-student-open{margin-left:auto;font-size:25px;color:#9a88cf}
+.bf-empty-students{grid-column:1/-1;text-align:center;padding:38px 16px;background:#fff;border:1px dashed #cbded5;border-radius:17px}.bf-empty-students>span{font-size:32px}.bf-empty-students strong{display:block;margin:9px 0;color:#405b54}.bf-empty-students p{font-size:13px;color:#7d8985}
+.bf-student-dialog-backdrop{position:fixed;inset:0;z-index:13000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(27,48,45,.52);backdrop-filter:blur(4px)}
+.bf-student-dialog{width:min(540px,100%);max-height:85vh;overflow:auto;padding:22px;border-radius:22px;background:linear-gradient(145deg,#fff 0%,#f6fffb 100%);box-shadow:0 24px 70px #1c38364d}
+.bf-student-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}.bf-student-dialog-head h2{margin:6px 0;color:#304946;font-size:23px}
+.bf-student-dialog-head button{width:36px;height:36px;border:0;border-radius:50%;background:#eee8ff;color:#62538b;font-size:24px;cursor:pointer}
+.bf-student-detail-list{display:grid;gap:0;border:1px solid #e5eeea;border-radius:14px;overflow:hidden}
+.bf-student-detail-row{display:grid;grid-template-columns:minmax(120px,.8fr) 1.2fr;gap:12px;padding:12px 14px;background:#fff;border-bottom:1px solid #edf1ef;font-size:13px}.bf-student-detail-row:last-child{border-bottom:0}.bf-student-detail-row span{color:#82908b}.bf-student-detail-row strong{color:#3d5550;overflow-wrap:anywhere}
+.bf-student-dialog-foot{margin:14px 0 0;color:#83908b;font-size:11px}
+.bf-tutor-nav{grid-template-columns:repeat(7,minmax(0,1fr));background:rgba(255,255,255,.97);border-color:#e3e9e6}
+.bf-tutor-nav button{color:#73817c;font-size:10px}
+.bf-tutor-nav button.active{background:#e2f6ed;color:#267b5f}
+.bf-tutor-nav button:nth-child(2).active{background:#eee8ff;color:#7561aa}
+.bf-tutor-nav button:nth-child(3).active{background:#fff0df;color:#b87942}
+.bf-tutor-nav button:nth-child(4).active{background:#e6f2ff;color:#527fae}
+.bf-tutor-nav button:nth-child(5).active{background:#fce9f0;color:#a65f7b}
+.bf-tutor-nav button:nth-child(6).active{background:#e8f5e9;color:#4d8556}
+.bf-tutor-nav button:nth-child(7).active{background:#fff3cc;color:#98752c}
+.bf-tutor-nav-icon{font-size:20px}
+@media(max-width:760px){.bf-tutor-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bf-tutor-chart-grid{grid-template-columns:1fr}.bf-tutor-student-grid{grid-template-columns:1fr}.bf-tutor-welcome{padding:20px}.bf-tutor-welcome-mark{font-size:48px}}
+@media(max-width:520px){.bf-tutor-nav{gap:0;padding-left:2px;padding-right:2px}.bf-tutor-nav button{font-size:8px;gap:3px;padding:6px 1px}.bf-tutor-nav-icon{font-size:18px}.bf-student-dialog{padding:17px}.bf-student-detail-row{grid-template-columns:1fr;gap:4px}.bf-tutor-stat{padding:13px}.bf-tutor-stat strong{font-size:25px}}
