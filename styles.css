@@ -188,7 +188,7 @@ body:has(#tutorPanel:not(.portal-hidden)) #logoutBtn{background:#fff;color:#4e5e
 .bf-class-chart{display:grid;gap:14px}.bf-class-bar-row>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:6px;color:#52635e}.bf-class-bar-row b{white-space:nowrap;color:#344b46}
 .bf-class-bar-track{height:9px;background:#f0f2f1;border-radius:99px;overflow:hidden}.bf-class-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#65c7a6,#a994e9)}
 .bf-tutor-dashboard-note{margin:15px 0 0;padding:14px 17px;border-radius:14px;background:#fff6dc;color:#78643c;font-size:13px}
-#tutorAssignmentsSummary{display:block!important;background:transparent;border:0;padding:0;margin:0;box-shadow:none}
+#tutorAssignmentsSummary{background:transparent;border:0;padding:0;margin:0;box-shadow:none}
 .bf-student-directory-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .bf-student-directory-head h2{margin:6px 0;font-size:23px;color:#304946}
 .bf-student-directory-head p{margin:0;color:#73817c;font-size:13px}
@@ -209,13 +209,66 @@ body:has(#tutorPanel:not(.portal-hidden)) #logoutBtn{background:#fff;color:#4e5e
 .bf-student-dialog-foot{margin:14px 0 0;color:#83908b;font-size:11px}
 .bf-tutor-nav{grid-template-columns:repeat(7,minmax(0,1fr));background:rgba(255,255,255,.97);border-color:#e3e9e6}
 .bf-tutor-nav button{color:#73817c;font-size:10px}
-.bf-tutor-nav button.active{background:#e2f6ed;color:#267b5f}
-.bf-tutor-nav button:nth-child(2).active{background:#eee8ff;color:#7561aa}
-.bf-tutor-nav button:nth-child(3).active{background:#fff0df;color:#b87942}
-.bf-tutor-nav button:nth-child(4).active{background:#e6f2ff;color:#527fae}
-.bf-tutor-nav button:nth-child(5).active{background:#fce9f0;color:#a65f7b}
-.bf-tutor-nav button:nth-child(6).active{background:#e8f5e9;color:#4d8556}
-.bf-tutor-nav button:nth-child(7).active{background:#fff3cc;color:#98752c}
+.bf-tutor-nav button.active{background:linear-gradient(120deg,#dff7ec,#eee8ff);color:#347b68;box-shadow:inset 0 0 0 1px #d6eade}
 .bf-tutor-nav-icon{font-size:20px}
 @media(max-width:760px){.bf-tutor-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bf-tutor-chart-grid{grid-template-columns:1fr}.bf-tutor-student-grid{grid-template-columns:1fr}.bf-tutor-welcome{padding:20px}.bf-tutor-welcome-mark{font-size:48px}}
 @media(max-width:520px){.bf-tutor-nav{gap:0;padding-left:2px;padding-right:2px}.bf-tutor-nav button{font-size:8px;gap:3px;padding:6px 1px}.bf-tutor-nav-icon{font-size:18px}.bf-student-dialog{padding:17px}.bf-student-detail-row{grid-template-columns:1fr;gap:4px}.bf-tutor-stat{padding:13px}.bf-tutor-stat strong{font-size:25px}}
+
+
+/* Consistent pastel theme across every Tutor navigation page */
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section]:not(#bfTutorDashboardSection){
+ color:#304946;
+}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="murid"],
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="jadwal"],
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="video"],
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="bank"],
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="progress"],
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="payroll"]{
+ background:rgba(255,255,255,.72);
+ border:1px solid #e2ece7;
+ border-radius:20px;
+ padding:18px;
+ margin:10px 0 20px;
+ box-shadow:0 7px 22px rgba(47,75,70,.045);
+}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section] h2,
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section] h3{
+ color:#304946;
+}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .bf-feature-card,
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .bf-request-row{
+ border:1px solid #e3ebe7;
+ border-radius:16px;
+ background:linear-gradient(145deg,#fff,#f8fffb);
+ box-shadow:0 5px 16px rgba(47,75,70,.04);
+}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .admin-form{
+ border:1px solid #e4eae7;
+ border-radius:16px;
+ padding:16px;
+ background:linear-gradient(135deg,#f0fbf6,#f6f2ff);
+}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel input,
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel select,
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel textarea{
+ border:1px solid #dce8e2;
+ border-radius:10px;
+ background:#fff;
+}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-btn,
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .small-btn{
+ border-radius:11px;
+}
+body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-table{
+ border-radius:13px;
+ overflow:hidden;
+}
+@media(max-width:520px){
+ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="murid"],
+ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="jadwal"],
+ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="video"],
+ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="bank"],
+ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="progress"],
+ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="payroll"]{padding:13px;border-radius:16px}
+}
