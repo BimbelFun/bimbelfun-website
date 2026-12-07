@@ -376,14 +376,29 @@ function setupTutorWorkspace(){
   nav.style.gridTemplateColumns="repeat(7,minmax(0,1fr))";
  }
  const summary=byId("tutorAssignmentsSummary"),today=byId("todayDate"),history=byId("tutorAttendanceHistory"),resources=byId("learningResources");
+ const markPanelSection=(element,section)=>{
+  if(!element)return;
+  let top=element;
+  while(top.parentElement&&top.parentElement!==panel)top=top.parentElement;
+  if(top.parentElement===panel)top.dataset.bfSection=section;
+ };
  const legacyHeading=summary?.previousElementSibling;
- if(legacyHeading){legacyHeading.textContent="";legacyHeading.dataset.bfSection="murid";}
- if(summary){summary.dataset.bfSection="murid";}
- if(today){today.dataset.bfSection="jadwal";if(today.previousElementSibling)today.previousElementSibling.dataset.bfSection="jadwal";if(today.nextElementSibling)today.nextElementSibling.dataset.bfSection="jadwal";}
- const form=panel.querySelector(".admin-form");if(form)form.dataset.bfSection="jadwal";
- ["checkInBtn","checkOutBtn","attendanceState"].forEach(id=>{const el=byId(id);if(el){(id==="attendanceState"?el:el.parentElement).dataset.bfSection="jadwal";}});
- if(history){history.dataset.bfSection="jadwal";if(history.parentElement)history.parentElement.dataset.bfSection="jadwal";if(history.parentElement?.previousElementSibling)history.parentElement.previousElementSibling.dataset.bfSection="jadwal";}
- if(resources)resources.dataset.bfSection="bank";
+ if(legacyHeading){legacyHeading.textContent="";markPanelSection(legacyHeading,"murid");}
+ markPanelSection(summary,"murid");
+ const todayHeading=today?.previousElementSibling;
+ markPanelSection(todayHeading,"jadwal");
+ markPanelSection(today,"jadwal");
+ markPanelSection(panel.querySelector(".admin-form"),"jadwal");
+ markPanelSection(byId("checkInBtn")?.parentElement,"jadwal");
+ markPanelSection(byId("attendanceState"),"jadwal");
+ const historyTable=history?.closest("table");
+ const historyWrap=historyTable?.parentElement;
+ markPanelSection(historyWrap?.previousElementSibling,"jadwal");
+ markPanelSection(historyWrap,"jadwal");
+ markPanelSection(resources,"bank");
+ Array.from(panel.children).forEach(el=>{
+  if(el!==nav&&!el.dataset.bfSection)el.dataset.bfSection="jadwal";
+ });
  let dashboard=byId("bfTutorDashboardSection");
  if(!dashboard){dashboard=document.createElement("section");dashboard.id="bfTutorDashboardSection";dashboard.className="bf-tutor-dashboard";dashboard.dataset.bfSection="dashboard";panel.insertBefore(dashboard,nav.nextSibling);}
  const ensure=(id,title,section)=>{let el=byId(id);if(!el){el=document.createElement("section");el.id=id;el.className="portal-panel";el.dataset.bfSection=section;panel.appendChild(el);}return el;};
