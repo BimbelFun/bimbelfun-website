@@ -148,3 +148,11 @@
 .report-footnote{margin-top:20px;line-height:1.7}
 @media(max-width:600px){.tutor-student-item{align-items:flex-start;flex-direction:column}.report-toolbar{align-items:stretch}.report-toolbar select{width:100%}}
 @media print{.admin-sidebar,.portal-head button,.report-toolbar .portal-actions{display:none!important}.portal-body{background:#fff}.portal-panel,.admin-content{box-shadow:none;border:0}.report-table-wrap{overflow:visible}.portal-table{font-size:10px}}
+
+/* Tutor workspace bottom navigation */
+body:has(#tutorPanel:not(.portal-hidden)){padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+.bf-tutor-nav{position:fixed;z-index:1200;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,980px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0;padding:9px 8px calc(9px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border:1px solid #dce9e7;border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -5px 24px rgba(20,55,50,.12);backdrop-filter:blur(12px)}
+.bf-tutor-nav button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border:0;border-radius:10px;background:transparent;color:#52615d;font-size:11px;font-weight:700;line-height:1.15;cursor:pointer}
+.bf-tutor-nav button.active{background:#e4f7f4;color:#087f78}
+.bf-tutor-nav-icon{font-size:21px;line-height:1.15}
+@media(max-width:520px){.bf-tutor-nav{gap:1px;padding-left:3px;padding-right:3px}.bf-tutor-nav button{font-size:9px;overflow-wrap:anywhere}.bf-tutor-nav-icon{font-size:20px}}

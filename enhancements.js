@@ -306,7 +306,7 @@ function setupTutorWorkspace(){
  let nav=byId("bfTutorNav");
  if(!nav){
   nav=document.createElement("nav");nav.id="bfTutorNav";nav.className="bf-tutor-nav";
-  nav.innerHTML="<button data-tutor-view='murid' class='active'>Murid</button><button data-tutor-view='jadwal'>Jadwal</button><button data-tutor-view='video'>Video</button><button data-tutor-view='bank'>Bank Soal</button><button data-tutor-view='progress'>Catatan Murid</button><button data-tutor-view='payroll'>Gaji Saya</button>";
+  nav.innerHTML="<button data-tutor-view='murid' class='active'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan Murid</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji Saya</span></button>";
   panel.insertBefore(nav,panel.firstChild);
  }
  const summary=byId("tutorAssignmentsSummary"),today=byId("todayDate"),history=byId("tutorAttendanceHistory"),resources=byId("learningResources");
