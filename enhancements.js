@@ -301,36 +301,109 @@ async function renderTutorBankQuestions(){
  }
  await load();
 }
+async function getTutorDirectoryData(){
+ const tutorId=tutorRecord?.id;
+ if(!tutorId)return {students:[],classes:[],error:"Data Tentor belum tersedia."};
+ const [direct,assigned]=await Promise.all([
+  db.from("tutor_students").select("student_id").eq("tutor_id",tutorId),
+  db.from("class_tutors").select("class_id,classes(id,class_name,student_id,class_students(student_id,status))").eq("tutor_id",tutorId).eq("is_active",true)
+ ]);
+ if(direct.error||assigned.error)return {students:[],classes:[],error:(direct.error||assigned.error).message};
+ const ids=new Set((direct.data||[]).map(x=>x.student_id).filter(Boolean));
+ const classes=[];
+ (assigned.data||[]).forEach(link=>{
+  const c=link.classes;if(!c)return;
+  const members=(c.class_students||[]).filter(x=>!["inactive","nonaktif","removed"].includes(String(x.status||"active").toLowerCase()));
+  members.forEach(x=>{if(x.student_id)ids.add(x.student_id)});
+  if(!members.length&&c.student_id)ids.add(c.student_id);
+  classes.push({...c,memberIds:members.length?members.map(x=>x.student_id):c.student_id?[c.student_id]:[]});
+ });
+ const studentIds=[...ids];
+ if(!studentIds.length)return {students:[],classes,error:null};
+ const result=await db.from("students").select("id,full_name,gender,education_level,school_name,guardian_name,guardian_phone,address,status").in("id",studentIds).order("full_name");
+ if(result.error)return {students:[],classes,error:result.error.message};
+ const studentMap=new Map((result.data||[]).map(x=>[x.id,x]));
+ return {students:[...studentMap.values()],classes:classes.map(c=>({...c,members:c.memberIds.map(id=>studentMap.get(id)).filter(Boolean)})),error:null};
+}
+function tutorGenderLabel(value){
+ const v=String(value||"").trim().toLowerCase();
+ if(v.startsWith("laki"))return "Laki-Laki";
+ if(v.startsWith("perempuan"))return "Perempuan";
+ return "Belum diisi";
+}
+async function renderTutorDashboard(){
+ const root=byId("bfTutorDashboardSection");if(!root)return;
+ root.innerHTML="<div class='bf-tutor-welcome'><div><span class='bf-tutor-kicker'>BIMBEL FUN · TUTOR SPACE</span><h2>Halo, "+safe(tutorRecord?.full_name||"Tentor")+"! 👋</h2><p>Semangat mendampingi murid tumbuh dan belajar hari ini.</p></div><span class='bf-tutor-welcome-mark'>✦</span></div><div class='bf-tutor-stat-grid'><article class='bf-tutor-stat bf-stat-mint'><span class='bf-stat-icon'>👧</span><small>Murid yang diajar</small><strong id='bfTutorStudentCount'>—</strong></article><article class='bf-tutor-stat bf-stat-lilac'><span class='bf-stat-icon'>🏫</span><small>Total kelas</small><strong id='bfTutorClassCount'>—</strong></article><article class='bf-tutor-stat bf-stat-peach'><span class='bf-stat-icon'>👦</span><small>Murid laki-laki</small><strong id='bfTutorMaleCount'>—</strong></article><article class='bf-tutor-stat bf-stat-yellow'><span class='bf-stat-icon'>👧</span><small>Murid perempuan</small><strong id='bfTutorFemaleCount'>—</strong></article></div><div class='bf-tutor-chart-grid'><article class='bf-tutor-chart-card'><h3>Komposisi Gender Murid</h3><div id='bfTutorGenderChart' class='bf-gender-chart-wrap'><div class='bf-donut'><span>—</span></div><div class='bf-chart-legend'></div></div></article><article class='bf-tutor-chart-card'><h3>Ringkasan Kelas</h3><div id='bfTutorClassChart' class='bf-class-chart'><p class='portal-muted'>Memuat data kelas...</p></div></article></div><p class='bf-tutor-dashboard-note'>Terima kasih sudah menjadi bagian dari perjalanan belajar murid bersama Bimbel Fun. 💚</p>";
+ const data=await getTutorDirectoryData();
+ if(data.error){byId("bfTutorDashboardSection").insertAdjacentHTML("beforeend","<p class='portal-error'>Gagal memuat ringkasan: "+safe(data.error)+"</p>");return;}
+ const students=data.students||[],male=students.filter(s=>String(s.gender||"").toLowerCase().startsWith("laki")).length,female=students.filter(s=>String(s.gender||"").toLowerCase().startsWith("perempuan")).length,unknown=students.length-male-female;
+ byId("bfTutorStudentCount").textContent=students.length;
+ byId("bfTutorClassCount").textContent=new Set(data.classes.map(c=>c.id)).size;
+ byId("bfTutorMaleCount").textContent=male;
+ byId("bfTutorFemaleCount").textContent=female;
+ const known=male+female,pct=known?Math.round(male/known*100):0;
+ byId("bfTutorGenderChart").innerHTML="<div class='bf-donut' style='--male:"+pct+"%'><span>"+(known?students.length?Math.round(known/students.length*100)+"%":"0%":"—")+"</span></div><div class='bf-chart-legend'><span><i class='bf-legend-dot male'></i>Laki-Laki <b>"+male+"</b></span><span><i class='bf-legend-dot female'></i>Perempuan <b>"+female+"</b></span>"+(unknown?"<span><i class='bf-legend-dot unknown'></i>Belum diisi <b>"+unknown+"</b></span>":"")+"</div>";
+ const max=Math.max(1,...data.classes.map(c=>c.members.length));
+ byId("bfTutorClassChart").innerHTML=data.classes.length?data.classes.map(c=>"<div class='bf-class-bar-row'><div><span>"+safe(c.class_name||"Kelas")+"</span><b>"+c.members.length+" murid</b></div><div class='bf-class-bar-track'><i style='width:"+Math.max(5,Math.round(c.members.length/max*100))+"%'></i></div></div>").join(""):"<p class='portal-muted'>Belum ada kelas yang ditugaskan.</p>";
+}
+function showTutorStudentDialog(student){
+ const old=byId("bfTutorStudentDialog");if(old)old.remove();
+ const fields=[["Jenis kelamin",tutorGenderLabel(student.gender)],["Jenjang pendidikan",student.education_level],["Sekolah",student.school_name],["Nama orang tua/wali",student.guardian_name],["Nomor WhatsApp wali",student.guardian_phone],["Alamat",student.address],["Status",student.status]];
+ const html=fields.map(([label,value])=>"<div class='bf-student-detail-row'><span>"+label+"</span><strong>"+safe(value||"-")+"</strong></div>").join("");
+ document.body.insertAdjacentHTML("beforeend","<div id='bfTutorStudentDialog' class='bf-student-dialog-backdrop'><section class='bf-student-dialog' role='dialog' aria-modal='true' aria-labelledby='bfStudentDialogTitle'><div class='bf-student-dialog-head'><div><span class='bf-tutor-kicker'>PROFIL MURID</span><h2 id='bfStudentDialogTitle'>"+safe(student.full_name)+"</h2></div><button type='button' id='bfCloseStudentDialog' aria-label='Tutup'>×</button></div><div class='bf-student-detail-list'>"+html+"</div><p class='bf-student-dialog-foot'>Data murid yang ditampilkan sesuai penugasan Tentor.</p></section></div>");
+ const dialog=byId("bfTutorStudentDialog");
+ byId("bfCloseStudentDialog").onclick=()=>dialog.remove();
+ dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.remove()});
+}
+async function renderTutorStudentDirectory(){
+ const root=byId("tutorAssignmentsSummary");if(!root)return;
+ root.innerHTML="<div class='bf-student-directory-head'><div><span class='bf-tutor-kicker'>DAFTAR BELAJAR</span><h2>Nama Murid yang Saya Ajar</h2><p>Pilih nama murid untuk melihat informasi lengkapnya.</p></div><span class='bf-directory-count' id='bfTutorDirectoryCount'>… murid</span></div><div id='bfTutorStudentList' class='bf-tutor-student-grid'><p class='portal-muted'>Memuat daftar murid...</p></div>";
+ const data=await getTutorDirectoryData();
+ if(data.error){byId("bfTutorStudentList").innerHTML="<p class='portal-error'>Gagal memuat murid: "+safe(data.error)+"</p>";return;}
+ byId("bfTutorDirectoryCount").textContent=data.students.length+" murid";
+ byId("bfTutorStudentList").innerHTML=data.students.length?data.students.map((s,i)=>"<button type='button' class='bf-tutor-student-button' data-student-index='"+i+"'><span class='bf-student-avatar'>"+safe((s.full_name||"M").trim().charAt(0).toUpperCase())+"</span><span class='bf-student-name'><strong>"+safe(s.full_name)+"</strong><small>"+safe(s.education_level||"Jenjang belum diisi")+" · "+safe(s.school_name||"Sekolah belum diisi")+"</small></span><span class='bf-student-open'>›</span></button>").join(""):"<div class='bf-empty-students'><span>🌱</span><strong>Belum ada murid yang ditugaskan</strong><p>Daftar murid akan muncul setelah Admin mengatur penugasan.</p></div>";
+ byId("bfTutorStudentList").querySelectorAll("[data-student-index]").forEach(b=>b.onclick=()=>showTutorStudentDialog(data.students[Number(b.dataset.studentIndex)]));
+}
 function setupTutorWorkspace(){
  const panel=byId("tutorPanel");if(!panel)return;
  let nav=byId("bfTutorNav");
  if(!nav){
   nav=document.createElement("nav");nav.id="bfTutorNav";nav.className="bf-tutor-nav";
-  nav.innerHTML="<button data-tutor-view='murid' class='active'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan Murid</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji Saya</span></button>";
+  nav.innerHTML="<button data-tutor-view='dashboard' class='active'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button><button data-tutor-view='murid'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji</span></button>";
   panel.insertBefore(nav,panel.firstChild);
+ }else if(!nav.querySelector("[data-tutor-view='dashboard']")){
+  nav.insertAdjacentHTML("afterbegin","<button data-tutor-view='dashboard'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button>");
+  nav.style.gridTemplateColumns="repeat(7,minmax(0,1fr))";
  }
  const summary=byId("tutorAssignmentsSummary"),today=byId("todayDate"),history=byId("tutorAttendanceHistory"),resources=byId("learningResources");
- if(summary){summary.dataset.bfSection="murid";if(summary.previousElementSibling)summary.previousElementSibling.dataset.bfSection="murid";}
+ const legacyHeading=summary?.previousElementSibling;
+ if(legacyHeading){legacyHeading.textContent="";legacyHeading.dataset.bfSection="murid";}
+ if(summary){summary.dataset.bfSection="murid";}
  if(today){today.dataset.bfSection="jadwal";if(today.previousElementSibling)today.previousElementSibling.dataset.bfSection="jadwal";if(today.nextElementSibling)today.nextElementSibling.dataset.bfSection="jadwal";}
  const form=panel.querySelector(".admin-form");if(form)form.dataset.bfSection="jadwal";
  ["checkInBtn","checkOutBtn","attendanceState"].forEach(id=>{const el=byId(id);if(el){(id==="attendanceState"?el:el.parentElement).dataset.bfSection="jadwal";}});
  if(history){history.dataset.bfSection="jadwal";if(history.parentElement)history.parentElement.dataset.bfSection="jadwal";if(history.parentElement?.previousElementSibling)history.parentElement.previousElementSibling.dataset.bfSection="jadwal";}
  if(resources)resources.dataset.bfSection="bank";
- const ensure=(id,title,section)=>{let el=byId(id);if(!el){el=document.createElement("section");el.id=id;el.className="portal-panel";el.dataset.bfSection=section;el.innerHTML="<h2>"+title+"</h2>";panel.appendChild(el);}return el;};
+ let dashboard=byId("bfTutorDashboardSection");
+ if(!dashboard){dashboard=document.createElement("section");dashboard.id="bfTutorDashboardSection";dashboard.className="bf-tutor-dashboard";dashboard.dataset.bfSection="dashboard";panel.insertBefore(dashboard,nav.nextSibling);}
+ const ensure=(id,title,section)=>{let el=byId(id);if(!el){el=document.createElement("section");el.id=id;el.className="portal-panel";el.dataset.bfSection=section;panel.appendChild(el);}return el;};
  ensure("bfTutorVideoSection","Tugas Konten Video","video");
  ensure("bfTutorProgressSection","Catatan Perkembangan Murid","progress");
  ensure("bfTutorPayrollSection","Gaji Saya","payroll");
  const show=view=>{
   panel.querySelectorAll("[data-bf-section]").forEach(el=>el.style.display=el.dataset.bfSection===view?"":"none");
   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.tutorView===view));
+  if(view==="dashboard")renderTutorDashboard();
+  if(view==="murid")renderTutorStudentDirectory();
   if(view==="video")renderTutorVideoTasks();
   if(view==="progress")renderTutorProgressReports();
   if(view==="payroll")renderTutorPayroll();
   if(view==="bank")renderTutorBankQuestions();
  };
  nav.querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.dataset.tutorView));
- if(!tutorWorkspaceReady){tutorWorkspaceReady=true;show("murid");}else show("murid");
+ show("dashboard");
 }
+loadTutor=async function(uid){await baseLoadTutor(uid);setupTutorWorkspace();};
 loadTutor=async function(uid){await baseLoadTutor(uid);setupTutorWorkspace();};
 async function loadAdminClasses(cfg){
  const {data,error}=await db.from("classes").select("id,class_name,student_id,subject,class_grade,class_day,has_group_learning,students(full_name,address),class_students(student_id,status,students(full_name,address)),schedules(id,day_of_week,subject,duration_minutes,is_active),class_tutors(tutor_id,is_active,tutors(full_name))").limit(1000);
