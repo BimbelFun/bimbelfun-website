@@ -428,8 +428,8 @@ async function loadAttendanceAdmin(){
 if(selectedLoginRole){
  $("loginTitle").textContent=selectedLoginRole==="admin"?"Login Admin":"Login Tentor";
  $("loginDescription").textContent=selectedLoginRole==="admin"?"Masuk menggunakan username/email dan password Admin seperti biasa.":"Masuk menggunakan username dan password Tentor yang telah diberikan Admin.";
- $("email").type=selectedLoginRole==="admin"?"email":"text";
- $("email").placeholder=selectedLoginRole==="admin"?"Username / email Admin":"Username Tentor";
+ $("email").type="text";
+ $("email").placeholder=selectedLoginRole==="admin"?"Username Admin atau email":"Username Tentor";
 }else{
  $("loginTitle").textContent="Link login tidak valid";
  $("loginDescription").textContent="Silakan kembali ke website dan pilih Login Admin atau Login Tentor.";
@@ -449,12 +449,24 @@ $("loginForm").addEventListener("submit",async e=>{
  loginMessage("Memproses login...");
  const loginId=$("email").value.trim();
  const password=$("password").value;
- const authEmail=selectedLoginRole==="tentor"&&!loginId.includes("@")?loginId.toLowerCase()+"@tutor.bimbelfun.invalid":loginId;
- let {error}=await db.auth.signInWithPassword({email:authEmail,password});
- // Compatibility for Tentor accounts created before username login was introduced.
- if(error&&selectedLoginRole==="tentor"&&loginId.includes("@")){
-  const legacy=await db.auth.signInWithPassword({email:loginId,password});
-  error=legacy.error;
+ let error=null;
+ if(selectedLoginRole==="admin"&&!loginId.includes("@")){
+  const {data,error:lookupError}=await db.functions.invoke("admin-login",{body:{username:loginId,password}});
+  if(lookupError||!data?.access_token||!data?.refresh_token){
+   loginMessage(data?.error||"Login gagal. Periksa username dan password Admin.");
+   return;
+  }
+  const sessionResult=await db.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+  error=sessionResult.error;
+ }else{
+  const authEmail=selectedLoginRole==="tentor"&&!loginId.includes("@")?loginId.toLowerCase()+"@tutor.bimbelfun.invalid":loginId;
+  const result=await db.auth.signInWithPassword({email:authEmail,password});
+  error=result.error;
+  // Compatibility for Tentor accounts created before username login was introduced.
+  if(error&&selectedLoginRole==="tentor"&&loginId.includes("@")){
+   const legacy=await db.auth.signInWithPassword({email:loginId,password});
+   error=legacy.error;
+  }
  }
  if(error){loginMessage("Login gagal. Periksa username dan password Anda.");return}
  loginMessage("");
