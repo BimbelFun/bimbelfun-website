@@ -272,3 +272,20 @@ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-table{
  body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="progress"],
  body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel [data-bf-section="payroll"]{padding:13px;border-radius:16px}
 }
+
+
+/* Fixed quick navigation for long Admin lists */
+.admin-quick-nav{position:fixed;z-index:1000;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,calc(100vw - 28px));display:flex;flex-direction:column;align-items:stretch;gap:9px;pointer-events:none}
+.admin-quick-menu,.admin-quick-controls{pointer-events:auto;background:#fff;border:1px solid #dfe9e3;border-radius:16px;box-shadow:0 8px 30px rgba(16,48,32,.18)}
+.admin-quick-menu{padding:14px}
+.admin-quick-menu-title{font-size:12px;font-weight:800;color:#64736a;margin:0 0 10px}
+.admin-quick-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.admin-quick-menu-grid button{border:1px solid #e6eee9;border-radius:10px;background:#f8fbf9;color:#34463b;padding:10px 9px;text-align:left;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.admin-quick-menu-grid button:active{background:#e6f5ec}
+.admin-quick-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:7px}
+.admin-quick-controls button{border:0;border-radius:10px;background:#19845a;color:#fff;padding:11px 8px;font:700 13px 'DM Sans',sans-serif;cursor:pointer}
+.admin-quick-controls button:active{background:#126b48}
+.admin-quick-controls span{margin-left:4px}
+#adminPanel:not(.portal-hidden){padding-bottom:92px}
+@media(min-width:761px){.admin-quick-nav{left:auto;right:28px;transform:none;width:440px}.admin-quick-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.admin-quick-menu{padding:10px}.admin-quick-menu-grid{gap:5px}.admin-quick-menu-grid button{font-size:11px;padding:9px 7px}.admin-quick-controls button{font-size:12px;padding:10px 5px}}
