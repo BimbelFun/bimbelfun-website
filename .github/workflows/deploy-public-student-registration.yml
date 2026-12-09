@@ -39,4 +39,4 @@ jobs:
             echo "Missing GitHub Actions secret: SUPABASE_PROJECT_ID"
             exit 1
           fi
-          supabase functions deploy public-student-registration --project-ref "$SUPABASE_PROJECT_ID" --yes
+          supabase functions deploy public-student-registration --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt --yes
