@@ -645,7 +645,7 @@ renderAdmin=async function(){
 };
 function installAdminPageSearch(){
  const root=byId("adminContent");
- if(!root||!currentUser||String(currentUser.role||"").toLowerCase()!=="admin")return;
+ if(!root||!currentUser||selectedLoginRole!=="admin")return;
  let host=byId("bfAdminPageSearchHost");
  if(!host){
   host=document.createElement("div");
