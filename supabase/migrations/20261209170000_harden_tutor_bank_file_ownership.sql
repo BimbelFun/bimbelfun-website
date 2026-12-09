@@ -1,3 +1,18 @@
+drop policy if exists "read owned or approved bank question files" on public.tutor_bank_question_files;
+create policy "read owned or approved bank question files" on public.tutor_bank_question_files
+for select to authenticated using (
+  public.bimbelfun_is_admin()
+  or (
+    exists(select 1 from public.tutors t where t.id=owner_tutor_id and t.profile_user_id=auth.uid())
+    and exists(select 1 from public.tutor_bank_questions q where q.id=question_id and q.owner_tutor_id=owner_tutor_id)
+  )
+  or exists(
+    select 1 from public.tutor_bank_access_grants g
+    join public.tutors t on t.id=g.tutor_id
+    where g.question_id=tutor_bank_question_files.question_id and t.profile_user_id=auth.uid()
+  )
+);
+
 -- Ensure file metadata and Storage paths always belong to the question owner.
 drop policy if exists "owner and admin manage bank question files" on public.tutor_bank_question_files;
 create policy "owner and admin manage bank question files" on public.tutor_bank_question_files
