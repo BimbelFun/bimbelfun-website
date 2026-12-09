@@ -207,7 +207,7 @@ body:has(#tutorPanel:not(.portal-hidden)) #logoutBtn{background:#fff;color:#4e5e
 .bf-student-detail-list{display:grid;gap:0;border:1px solid #e5eeea;border-radius:14px;overflow:hidden}
 .bf-student-detail-row{display:grid;grid-template-columns:minmax(120px,.8fr) 1.2fr;gap:12px;padding:12px 14px;background:#fff;border-bottom:1px solid #edf1ef;font-size:13px}.bf-student-detail-row:last-child{border-bottom:0}.bf-student-detail-row span{color:#82908b}.bf-student-detail-row strong{color:#3d5550;overflow-wrap:anywhere}
 .bf-student-dialog-foot{margin:14px 0 0;color:#83908b;font-size:11px}
-.bf-tutor-nav{grid-template-columns:repeat(7,minmax(0,1fr));background:rgba(255,255,255,.97);border-color:#e3e9e6}
+.bf-tutor-nav{grid-template-columns:repeat(8,minmax(0,1fr));background:rgba(255,255,255,.97);border-color:#e3e9e6}
 .bf-tutor-nav button{color:#73817c;font-size:10px}
 .bf-tutor-nav button.active{background:linear-gradient(120deg,#dff7ec,#eee8ff);color:#347b68;box-shadow:inset 0 0 0 1px #d6eade}
 .bf-tutor-nav-icon{font-size:20px}
@@ -320,3 +320,8 @@ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-table{
 .registration-footer{display:flex;justify-content:space-between;gap:12px;margin:20px 2px;color:#78857d;font-size:11px}
 .registration-footer a{color:inherit}
 @media(max-width:760px){.public-registration-wrap{margin:14px auto;padding:0 12px}.registration-card{grid-template-columns:1fr;gap:22px;padding:20px;border-radius:15px}.registration-intro h1{font-size:31px}.registration-points{display:flex;flex-wrap:wrap;gap:8px 14px}.registration-grid{grid-template-columns:1fr}.registration-full{grid-column:auto}.registration-footer{flex-direction:column}}
+
+/* Tutor documentation photo archive */
+.bf-documentation-image{display:block;width:100%;max-width:420px;max-height:300px;object-fit:cover;border-radius:12px;margin:12px 0;border:1px solid #e2e9e5}
+.bf-tutor-clock{font-size:12px!important;font-weight:700;color:#607c72!important;margin-top:7px!important}
+@media(max-width:760px){body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-nav{grid-template-columns:repeat(4,minmax(0,1fr));min-height:100px;row-gap:2px}}
