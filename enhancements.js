@@ -314,17 +314,32 @@ async function renderTutorBankQuestions(){
  const section=byId("learningResources");if(!section)return;
  let host=byId("bfTutorBankWorkspace");
  if(!host){host=document.createElement("div");host.id="bfTutorBankWorkspace";host.className="bf-feature-card";section.insertBefore(host,section.firstChild);}
- host.innerHTML="<h2>Bank Soal Tentor</h2><p class='portal-muted'>Soal yang Anda buat langsung tersimpan. Tentor lain harus meminta izin Admin untuk melihat isi soal.</p><form id='bfBankQuestionForm' class='admin-form'><h3>Tambah Soal</h3><label>Judul soal<input name='title' required></label><div class='form-grid'><label>Jenjang<input name='education_level' placeholder='SD / SMP / SMA'></label><label>Kelas<input name='grade' placeholder='Kelas 5'></label></div><div class='form-grid'><label>Mata pelajaran<input name='subject' required></label><label>Topik<input name='topic'></label></div><label>Jenis soal<select name='question_type'><option value='essay'>Uraian</option><option value='multiple_choice'>Pilihan ganda</option></select></label><label>Pertanyaan<textarea name='question_text' rows='3' required></textarea></label><label>Pilihan jawaban (satu per baris, khusus pilihan ganda)<textarea name='options' rows='4' placeholder='A. ...&#10;B. ...&#10;C. ...'></textarea></label><label>Jawaban benar<textarea name='correct_answer' rows='2'></textarea></label><label>Pembahasan<textarea name='explanation' rows='2'></textarea></label><button class='portal-btn' type='submit' id='bfBankQuestionSubmit'>Simpan Soal</button><p id='bfBankQuestionMessage' class='portal-muted'></p></form><h3>Daftar Bank Soal</h3><div id='bfBankQuestionList'>Memuat...</div><div id='bfBankQuestionDetail'></div>";
+ host.innerHTML="<h2>Bank Soal Tentor</h2><p class='portal-muted'>Soal yang Anda buat langsung tersimpan. Tentor lain harus meminta izin Admin untuk melihat isi soal.</p><form id='bfBankQuestionForm' class='admin-form'><h3>Tambah Soal</h3><label>Judul soal<input name='title' required></label><div class='form-grid'><label>Jenjang<input name='education_level' placeholder='SD / SMP / SMA'></label><label>Kelas<input name='grade' placeholder='Kelas 5'></label></div><div class='form-grid'><label>Mata pelajaran<input name='subject' required></label><label>Topik<input name='topic'></label></div><label>Jenis soal<select name='question_type'><option value='essay'>Uraian</option><option value='multiple_choice'>Pilihan ganda</option></select></label><label>Pertanyaan / ringkasan<textarea name='question_text' rows='3' placeholder='Boleh dikosongkan jika mengunggah dokumen.'></textarea></label><label>Pilihan jawaban (satu per baris, khusus pilihan ganda)<textarea name='options' rows='4' placeholder='A. ...&#10;B. ...&#10;C. ...'></textarea></label><label>Jawaban benar<textarea name='correct_answer' rows='2'></textarea></label><label>Pembahasan<textarea name='explanation' rows='2'></textarea></label><label>Lampiran Bank Soal (PDF, DOC, DOCX, PPT, PPTX · maks. 20 MB)<input name='attachment' type='file' accept='.pdf,.doc,.docx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation'></label><p id='bfBankCurrentFile' class='portal-muted'></p><button class='portal-btn' type='submit' id='bfBankQuestionSubmit'>Simpan Soal</button><p id='bfBankQuestionMessage' class='portal-muted'></p></form><h3>Daftar Bank Soal</h3><div id='bfBankQuestionList'>Memuat...</div><div id='bfBankQuestionDetail'></div>";
  let editingQuestionId=null;
  byId("bfBankQuestionForm").onsubmit=async e=>{
-  e.preventDefault();const fd=new FormData(e.currentTarget),type=fd.get("question_type");
-  const opts=type==="multiple_choice"?String(fd.get("options")||"").split("\n").map(x=>x.trim()).filter(Boolean):[];
-  const payload={owner_tutor_id:tutorRecord.id,title:fd.get("title"),education_level:fd.get("education_level")||null,grade:fd.get("grade")||null,subject:fd.get("subject"),topic:fd.get("topic")||null,question_type:type,question_text:fd.get("question_text"),options:opts,correct_answer:fd.get("correct_answer")||null,explanation:fd.get("explanation")||null};
-  const result=editingQuestionId?await db.from("tutor_bank_questions").update(payload).eq("id",editingQuestionId):await db.from("tutor_bank_questions").insert(payload);
-  byId("bfBankQuestionMessage").textContent=result.error?"Gagal menyimpan soal: "+result.error.message:(editingQuestionId?"Perubahan soal berhasil disimpan.":"Soal berhasil ditambahkan ke Bank Soal Anda.");
-  if(!result.error){editingQuestionId=null;e.currentTarget.reset();byId("bfBankQuestionSubmit").textContent="Simpan Soal";await load();}
- };
- async function load(){
+   e.preventDefault();const fd=new FormData(e.currentTarget),type=fd.get("question_type"),file=fd.get("attachment");
+   const opts=type==="multiple_choice"?String(fd.get("options")||"").split("\n").map(x=>x.trim()).filter(Boolean):[];
+   const allowedTypes=["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation"];
+   if(file?.size&&(!allowedTypes.includes(file.type)||file.size>20971520)){byId("bfBankQuestionMessage").textContent="Lampiran harus PDF, DOC, DOCX, PPT, atau PPTX dan maksimal 20 MB.";return;}
+   const existing=editingQuestionId?await db.from("tutor_bank_question_files").select("file_path,file_name").eq("question_id",editingQuestionId).maybeSingle():{data:null,error:null};
+   if(existing.error){byId("bfBankQuestionMessage").textContent="Gagal memeriksa lampiran: "+existing.error.message;return;}
+   if(!String(fd.get("question_text")||"").trim()&&!file?.size&&!existing.data){byId("bfBankQuestionMessage").textContent="Isi pertanyaan atau unggah satu dokumen Bank Soal.";return;}
+   const payload={owner_tutor_id:tutorRecord.id,title:fd.get("title"),education_level:fd.get("education_level")||null,grade:fd.get("grade")||null,subject:fd.get("subject"),topic:fd.get("topic")||null,question_type:type,question_text:String(fd.get("question_text")||"").trim()||null,options:opts,correct_answer:fd.get("correct_answer")||null,explanation:fd.get("explanation")||null};
+   const result=editingQuestionId?await db.from("tutor_bank_questions").update(payload).eq("id",editingQuestionId).select("id").single():await db.from("tutor_bank_questions").insert(payload).select("id").single();
+   if(result.error){byId("bfBankQuestionMessage").textContent="Gagal menyimpan soal: "+result.error.message;return;}
+   const questionId=result.data.id;
+   if(file?.size){
+    const ext=file.name.split(".").pop().toLowerCase(),path=tutorRecord.id+"/"+questionId+"/"+crypto.randomUUID()+"."+ext;
+    const uploaded=await db.storage.from("tutor-bank-files").upload(path,file,{contentType:file.type,upsert:false});
+    if(uploaded.error){byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi lampiran gagal diunggah: "+uploaded.error.message;return;}
+    const saved=await db.from("tutor_bank_question_files").upsert({question_id:questionId,owner_tutor_id:tutorRecord.id,file_path:path,file_name:file.name,mime_type:file.type,file_size:file.size},{onConflict:"question_id"});
+    if(saved.error){await db.storage.from("tutor-bank-files").remove([path]);byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi data lampiran gagal disimpan: "+saved.error.message;return;}
+    if(existing.data?.file_path)await db.storage.from("tutor-bank-files").remove([existing.data.file_path]);
+   }
+   byId("bfBankQuestionMessage").textContent=editingQuestionId?"Perubahan soal berhasil disimpan.":"Soal berhasil ditambahkan ke Bank Soal Anda.";
+   editingQuestionId=null;e.currentTarget.reset();byId("bfBankQuestionSubmit").textContent="Simpan Soal";byId("bfBankCurrentFile").textContent="";await load();
+  };
+  async function load(){
   const [catalog,grants,requests,tutors]=await Promise.all([
    db.from("tutor_bank_question_catalog").select("*").order("created_at",{ascending:false}).limit(500),
    db.from("tutor_bank_access_grants").select("question_id").eq("tutor_id",tutorRecord.id),
@@ -332,19 +347,24 @@ async function renderTutorBankQuestions(){
    db.from("tutors").select("id,full_name")
   ]);
   if(catalog.error){byId("bfBankQuestionList").textContent=catalog.error.message;return;}
+  const ids=(catalog.data||[]).map(x=>x.id);
+  const files=ids.length?await db.from("tutor_bank_question_files").select("question_id,file_path,file_name").in("question_id",ids):{data:[],error:null};
+  const fileMap=new Map((files.data||[]).map(x=>[x.question_id,x]));
   const grantSet=new Set((grants.data||[]).map(x=>x.question_id)),reqMap=new Map();
   (requests.data||[]).forEach(x=>{if(!reqMap.has(x.question_id))reqMap.set(x.question_id,x);});
   const tutorMap=new Map((tutors.data||[]).map(x=>[x.id,x.full_name]));
-  byId("bfBankQuestionList").innerHTML=(catalog.data||[]).map(q=>{
-   const own=q.owner_tutor_id===tutorRecord.id,granted=grantSet.has(q.id),req=reqMap.get(q.id);
+  const cards=await Promise.all((catalog.data||[]).map(async q=>{
+   const own=q.owner_tutor_id===tutorRecord.id,granted=grantSet.has(q.id),req=reqMap.get(q.id),file=fileMap.get(q.id);
    const action=own||granted?"<button class='small-btn' data-view-question='"+q.id+"'>Lihat soal</button>":req?.status==="pending"?"<span class='portal-muted'>Menunggu persetujuan Admin</span>":"<button class='small-btn' data-request-question='"+q.id+"'>"+(req?.status==="rejected"?"Ajukan akses lagi":"Minta akses")+"</button>";
-   return "<article class='bf-feature-card'><strong>"+safe(q.title)+"</strong><div>"+safe(q.subject)+" · "+safe(q.grade||q.education_level||"-")+" · Pemilik: "+safe(tutorMap.get(q.owner_tutor_id)||"Tentor")+"</div><div class='portal-actions'>"+action+(own?" <button class='small-btn' data-edit-question='"+q.id+"'>Ubah</button> <button class='small-btn danger' data-delete-question='"+q.id+"'>Hapus</button>":"")+"</div></article>";
-  }).join("")||"<p class='portal-muted'>Belum ada soal.</p>";
+   let fileLink="";if(file&&(own||granted)){const signed=await db.storage.from("tutor-bank-files").createSignedUrl(file.file_path,3600);if(signed.data?.signedUrl)fileLink="<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(file.file_name)+"'>Unduh "+safe(file.file_name)+"</a>";}
+   return "<article class='bf-feature-card'><strong>"+safe(q.title)+"</strong><div>"+safe(q.subject)+" · "+safe(q.grade||q.education_level||"-")+" · Pemilik: "+safe(tutorMap.get(q.owner_tutor_id)||"Tentor")+"</div><div class='portal-actions'>"+action+fileLink+(own?" <button class='small-btn' data-edit-question='"+q.id+"'>Ubah</button> <button class='small-btn danger' data-delete-question='"+q.id+"'>Hapus</button>":"")+"</div></article>";
+  }));
+  byId("bfBankQuestionList").innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada soal.</p>";
   byId("bfBankQuestionList").querySelectorAll("[data-view-question]").forEach(b=>b.onclick=async()=>{
    const {data,error}=await db.from("tutor_bank_questions").select("*").eq("id",b.dataset.viewQuestion).single();
    if(error){alert("Akses belum disetujui atau soal tidak ditemukan: "+error.message);return;}
    const detail=byId("bfBankQuestionDetail");
-   detail.innerHTML="<article class='bf-feature-card'><h3>"+safe(data.title)+"</h3><div>"+safe(data.subject)+" · "+safe(data.grade||"-")+"</div><p>"+safe(data.question_text)+"</p>"+(data.options||[]).map(x=>"<div>"+safe(x)+"</div>").join("")+"<p><b>Jawaban:</b> "+safe(data.correct_answer||"-")+"</p><p><b>Pembahasan:</b> "+safe(data.explanation||"-")+"</p></article>";
+   const attached=await db.from("tutor_bank_question_files").select("file_path,file_name").eq("question_id",data.id).maybeSingle();const signed=attached.data?await db.storage.from("tutor-bank-files").createSignedUrl(attached.data.file_path,3600):{data:null};detail.innerHTML="<article class='bf-feature-card'><h3>"+safe(data.title)+"</h3><div>"+safe(data.subject)+" · "+safe(data.grade||"-")+"</div><p>"+safe(data.question_text||"")+"</p>"+(signed.data?.signedUrl?"<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(attached.data.file_name)+"'>Buka / Unduh "+safe(attached.data.file_name)+"</a>":"")+(data.options||[]).map(x=>"<div>"+safe(x)+"</div>").join("")+"<p><b>Jawaban:</b> "+safe(data.correct_answer||"-")+"</p><p><b>Pembahasan:</b> "+safe(data.explanation||"-")+"</p></article>";
   });
   byId("bfBankQuestionList").querySelectorAll("[data-request-question]").forEach(b=>b.onclick=async()=>{
    const {error}=await db.from("tutor_bank_access_requests").insert({question_id:b.dataset.requestQuestion,requester_tutor_id:tutorRecord.id});
@@ -356,11 +376,13 @@ async function renderTutorBankQuestions(){
    const form=byId("bfBankQuestionForm");
    ["title","education_level","grade","subject","topic","question_type","question_text","correct_answer","explanation"].forEach(k=>form.elements[k].value=data[k]??"");
    form.elements.options.value=(data.options||[]).join("\n");
-   editingQuestionId=data.id;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";
+   editingQuestionId=data.id;const current=await db.from("tutor_bank_question_files").select("file_name").eq("question_id",data.id).maybeSingle();byId("bfBankCurrentFile").textContent=current.data?.file_name?"Lampiran saat ini: "+current.data.file_name:"Belum ada lampiran.";byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";
    form.scrollIntoView({behavior:"smooth",block:"start"});
   });
   byId("bfBankQuestionList").querySelectorAll("[data-delete-question]").forEach(b=>b.onclick=async()=>{
-   if(!confirm("Hapus soal yang Anda buat?"))return;
+   if(!confirm("Hapus soal dan lampirannya?"))return;
+   const existing=await db.from("tutor_bank_question_files").select("file_path").eq("question_id",b.dataset.deleteQuestion).maybeSingle();
+   if(existing.data?.file_path)await db.storage.from("tutor-bank-files").remove([existing.data.file_path]);
    const {error}=await db.from("tutor_bank_questions").delete().eq("id",b.dataset.deleteQuestion);
    if(error)alert(error.message);else await load();
   });
