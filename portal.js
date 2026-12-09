@@ -161,8 +161,8 @@ async function loadMonthlyReports(selectedMonth=null){
 async function loadAdminBannerManager(){
  const root=$("adminBannerManager");if(!root)return;
  root.innerHTML='<h3>Kelola Banner Hari Penting</h3><p class="portal-muted">Atur banner yang tampil di halaman utama serta dashboard Admin dan Tentor. Banner otomatis tidak ditampilkan setelah tanggal akhir.</p><form id="adminBannerForm" class="admin-form"><label>Judul banner<input name="title" maxlength="120" required placeholder="Contoh: Selamat Hari Pendidikan Nasional"></label><label>Pesan banner<textarea name="message" maxlength="500" rows="2" required placeholder="Tulis pesan singkat untuk murid dan Tentor"></textarea></label><div class="admin-form"><label>Tampilan<select name="banner_type"><option value="info">Informasi</option><option value="celebration">Perayaan</option><option value="important">Penting</option></select></label><label>Mulai tampil<input name="start_date" type="date" required></label><label>Berakhir<input name="end_date" type="date" required></label></div><button class="portal-btn" type="submit">Simpan Banner</button><p id="adminBannerMessage" class="portal-muted" role="status"></p></form><div id="adminBannerRows">Memuat daftar banner...</div>';
- const form=$("adminBannerForm"),today=today();
- form.elements.start_date.value=today;form.elements.end_date.value=today;
+ const form=$("adminBannerForm"),currentDate=today();
+ form.elements.start_date.value=currentDate;form.elements.end_date.value=currentDate;
  const {data,error}=await db.from("site_banners").select("id,title,start_date,end_date,is_active").order("created_at",{ascending:false}).limit(30);
  const rows=$("adminBannerRows");
  if(error){rows.textContent="Belum dapat memuat banner: "+error.message;return;}
