@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#24c7bd">
+<meta name="description" content="Formulir pendaftaran murid baru BIMBEL FUN.">
+<title>Pendaftaran Murid Baru — BIMBEL FUN</title><link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="portal-body">
+<main class="public-registration-wrap">
+<header class="portal-head"><a class="brand" href="index.html"><span class="brand-mark brand-logo" aria-hidden="true"></span><span><strong>BIMBEL <i>FUN</i></strong><small>Make Learning Fun</small></span></a><a class="text-link" href="index.html">← Kembali ke website</a></header>
+<section class="registration-card">
+<div class="registration-intro"><span class="eyebrow">WELCOME TO BIMBEL FUN</span><h1>Pendaftaran Murid Baru</h1><p>Isi data murid dan orang tua dengan benar. Pengajuan akan diperiksa Admin sebelum murid diaktifkan di sistem BIMBEL FUN.</p><div class="registration-points"><span>✓ Pendaftaran online</span><span>✓ Diverifikasi Admin</span><span>✓ Data aman dan terhubung</span></div></div>
+<form id="registrationForm" class="registration-form">
+<div class="registration-grid">
+<label>Nama lengkap murid <b>*</b><input name="full_name" maxlength="150" required placeholder="Nama lengkap murid"></label>
+<label>Jenis kelamin <b>*</b><select name="gender" required><option value="">Pilih jenis kelamin</option><option value="Perempuan">Perempuan</option><option value="Laki-laki">Laki-Laki</option></select></label>
+<label>Jenjang / kelas <b>*</b><select name="education_level" required><option value="">Pilih jenjang / kelas</option><option>PAUD</option><option>TK A</option><option>TK B</option><option>SD KELAS 1</option><option>SD KELAS 2</option><option>SD KELAS 3</option><option>SD KELAS 4</option><option>SD KELAS 5</option><option>SD KELAS 6</option><option>SMP KELAS 7</option><option>SMP KELAS 8</option><option>SMP KELAS 9</option><option>SMA KELAS 10</option><option>SMA KELAS 11</option><option>SMA KELAS 12</option></select></label>
+<label>Nama sekolah<input name="school_name" maxlength="150" placeholder="Nama sekolah (opsional)"></label>
+<label>Nama orang tua / wali <b>*</b><input name="guardian_name" maxlength="150" required placeholder="Nama orang tua / wali"></label>
+<label>Nomor WhatsApp orang tua / wali <b>*</b><input name="guardian_phone" type="tel" inputmode="tel" maxlength="24" required placeholder="Contoh: 081234567890"></label>
+<label class="registration-full">Alamat lengkap tempat tinggal <b>*</b><textarea name="address" rows="3" maxlength="1000" required placeholder="Nama jalan, desa/kelurahan, kecamatan, dan patokan rumah"></textarea></label>
+</div>
+<label class="registration-consent"><input type="checkbox" name="consent" required><span>Saya menyatakan data yang diisi benar dan menyetujui data ini digunakan BIMBEL FUN untuk keperluan pendaftaran serta administrasi belajar.</span></label>
+<div class="registration-honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<button class="button button-dark registration-submit" id="registrationSubmit" type="submit">Kirim Pengajuan <b>↗</b></button>
+<p id="registrationMessage" class="registration-message" role="status" aria-live="polite"></p>
+<p class="registration-footnote">Pengajuan belum langsung menjadi murid aktif. Admin akan memeriksa dan melengkapi data sebelum mengaktifkannya.</p>
+</form></section>
+<footer class="registration-footer"><span>© <span id="registrationYear"></span> BIMBEL FUN</span><a href="https://bimbelfun-website.vercel.app">bimbelfun-website.vercel.app ↗</a></footer>
+</main><script src="daftar.js"></script>
+</body></html>

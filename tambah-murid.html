@@ -33,11 +33,11 @@
           <div><span class="eyebrow">FORMULIR DATA MURID</span><h1>Tambah Data Murid</h1><p id="welcome" class="portal-muted"></p></div>
           <button id="logoutBtn" class="portal-btn" type="button">Keluar</button>
         </div>
-        <p class="portal-muted">Data yang disimpan otomatis ditautkan ke akun Tentor yang sedang login. Data biaya dan pembayaran tetap dikelola Admin.</p>
+        <p class="portal-muted">Pengajuan akan ditautkan ke akun Tentor Anda, tetapi murid baru aktif setelah diperiksa dan disetujui Admin. Data biaya dan pembayaran tetap dikelola Admin.</p>
         <form id="studentForm" class="admin-form">
           <label>Nama lengkap murid *<input name="full_name" type="text" maxlength="150" required autocomplete="name" placeholder="Ketik nama lengkap murid"></label>
           <label>Jenis kelamin
-            <select name="gender"><option value="">Pilih jenis kelamin</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select>
+            <select name="gender"><option value="">Pilih jenis kelamin</option><option value="Laki-laki">Laki-Laki</option><option value="Perempuan">Perempuan</option></select>
           </label>
           <label>Jenjang pendidikan
             <select name="education_level"><option value="">Pilih jenjang</option><option value="PAUD">PAUD</option><option value="TK A">TK A</option><option value="TK B">TK B</option><option value="SD">SD</option><option value="SMP">SMP</option><option value="SMA">SMA</option></select>
@@ -53,7 +53,7 @@
       <section class="portal-panel">
         <h2>Data Murid yang Saya Daftarkan</h2>
         <p class="portal-muted">Daftar ini hanya menampilkan murid yang terhubung dengan akun Tentor Anda.</p>
-        <div style="overflow:auto"><table class="portal-table"><thead><tr><th>Nama Murid</th><th>Jenjang</th><th>Sekolah</th><th>Orang Tua / Wali</th></tr></thead><tbody id="myStudents"><tr><td colspan="4">Memuat data...</td></tr></tbody></table></div>
+        <div style="overflow:auto"><table class="portal-table"><thead><tr><th>Nama Murid</th><th>Jenjang</th><th>Sekolah</th><th>Orang Tua / Wali</th><th>Status</th></tr></thead><tbody id="myStudents"><tr><td colspan="5">Memuat data...</td></tr></tbody></table></div>
       </section>
     </section>
   </main>

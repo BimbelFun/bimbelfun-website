@@ -4,6 +4,17 @@ const SUPABASE_ANON_KEY="sb_publishable_XNEladKm2lliq4h40XMcTQ_qsarZcTe";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY),$=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 const timeText=v=>v?new Date(v).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}):"-";
+let portalClockTimer=null;
+function updatePortalClock(){
+ const now=new Date(),date=now.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),clock=now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+ const adminClock=$("adminDateTime");if(adminClock)adminClock.textContent=date+" · "+clock;
+ const tutorClock=$("todayDate");if(tutorClock)tutorClock.textContent="Tanggal: "+date+" · "+clock;const tutorDashboardClock=$("bfTutorDateTime");if(tutorDashboardClock)tutorDashboardClock.textContent=date+" · "+clock;
+}
+function startPortalClock(){
+ updatePortalClock();
+ if(portalClockTimer)clearInterval(portalClockTimer);
+ portalClockTimer=setInterval(updatePortalClock,1000);
+}
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function showMessage(t,error=false){$("message").textContent=t;$("message").classList.remove("portal-hidden","portal-error");if(error)$("message").classList.add("portal-error")}
 function loginMessage(t){$("loginMessage").textContent=t}
@@ -40,8 +51,8 @@ async function loadSession(expectedRole=null){
  $("appPanel").classList.remove("portal-hidden");
  $("welcome").textContent="Halo, "+(p.full_name||session.user.email);
  $("roleLabel").textContent="Akses: "+actualRole;
- if(actualRole==="admin"){$("adminPanel").classList.remove("portal-hidden");$("tutorPanel").classList.add("portal-hidden");await renderAdmin();startRealtime("admin")}
- else if(actualRole==="tentor"){$("tutorPanel").classList.remove("portal-hidden");$("adminPanel").classList.add("portal-hidden");$("todayDate").textContent="Tanggal: "+new Date().toLocaleDateString("id-ID");await loadTutor(session.user.id);initTutorResources();startRealtime("tutor")}
+ if(actualRole==="admin"){startPortalClock();$("adminPanel").classList.remove("portal-hidden");$("tutorPanel").classList.add("portal-hidden");await renderAdmin();startRealtime("admin")}
+ else if(actualRole==="tentor"){startPortalClock();$("tutorPanel").classList.remove("portal-hidden");$("adminPanel").classList.add("portal-hidden");$("todayDate").textContent="Tanggal: "+new Date().toLocaleDateString("id-ID");await loadTutor(session.user.id);initTutorResources();startRealtime("tutor")}
  else {await db.auth.signOut();$("appPanel").classList.add("portal-hidden");$("loginPanel").classList.remove("portal-hidden");loginMessage("Peran akun belum diatur sebagai Admin atau Tentor. Hubungi Admin Bimbel Fun.")}
 }
 async function loadTutor(uid){
@@ -147,12 +158,26 @@ async function loadMonthlyReports(selectedMonth=null){
  $("reportTutorSummary").innerHTML=[...tutorCounts].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([name,count])=>'<div class="stat-card"><span>'+esc(name)+'</span><strong>'+count+' pertemuan</strong></div>').join("")||'<p class="portal-muted">Belum ada presensi tentor.</p>';
  $("downloadMonthlyReport").onclick=()=>{const rows=[["Jenis","Tanggal","Nama/Keterangan","Referensi","Jumlah"],...paid.map(x=>["Pemasukan",x.payment_date,x.invoices?.students?.full_name||"",x.invoices?.invoice_number||"",x.amount]),...costs.map(x=>["Pengeluaran",x.expense_date,x.description||x.category||"","",x.amount]),...records.map(x=>["Presensi",x.attendance_date,x.tutors?.full_name||"",x.student_name_snapshot||x.students?.full_name||"",x.status])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Laporan-Bimbel-Fun-"+month+".csv";a.click();URL.revokeObjectURL(url)};
 }
+async function loadAdminBannerManager(){
+ const root=$("adminBannerManager");if(!root)return;
+ root.innerHTML='<h3>Kelola Banner Hari Penting</h3><p class="portal-muted">Atur banner yang tampil di halaman utama serta dashboard Admin dan Tentor. Banner otomatis tidak ditampilkan setelah tanggal akhir.</p><form id="adminBannerForm" class="admin-form"><label>Judul banner<input name="title" maxlength="120" required placeholder="Contoh: Selamat Hari Pendidikan Nasional"></label><label>Pesan banner<textarea name="message" maxlength="500" rows="2" required placeholder="Tulis pesan singkat untuk murid dan Tentor"></textarea></label><div class="admin-form"><label>Tampilan<select name="banner_type"><option value="info">Informasi</option><option value="celebration">Perayaan</option><option value="important">Penting</option></select></label><label>Mulai tampil<input name="start_date" type="date" required></label><label>Berakhir<input name="end_date" type="date" required></label></div><button class="portal-btn" type="submit">Simpan Banner</button><p id="adminBannerMessage" class="portal-muted" role="status"></p></form><div id="adminBannerRows">Memuat daftar banner...</div>';
+ const form=$("adminBannerForm"),currentDate=today();
+ form.elements.start_date.value=currentDate;form.elements.end_date.value=currentDate;
+ const {data,error}=await db.from("site_banners").select("id,title,start_date,end_date,is_active").order("created_at",{ascending:false}).limit(30);
+ const rows=$("adminBannerRows");
+ if(error){rows.textContent="Belum dapat memuat banner: "+error.message;return;}
+ rows.innerHTML=(data||[]).length?'<div style="overflow:auto"><table class="portal-table"><thead><tr><th>Judul</th><th>Periode</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+data.map(x=>'<tr><td>'+esc(x.title)+'</td><td>'+esc(x.start_date)+' s.d. '+esc(x.end_date)+'</td><td>'+(x.is_active?"Aktif":"Nonaktif")+'</td><td><button class="small-btn" data-toggle-banner="'+x.id+'">'+(x.is_active?"Nonaktifkan":"Aktifkan")+'</button> <button class="small-btn danger" data-delete-banner="'+x.id+'">Hapus</button></td></tr>').join("")+'</tbody></table></div>':'<p class="portal-muted">Belum ada banner.</p>';
+ form.onsubmit=async e=>{e.preventDefault();const fd=new FormData(form),payload=Object.fromEntries(fd.entries());if(payload.end_date<payload.start_date){$("adminBannerMessage").textContent="Tanggal akhir tidak boleh sebelum tanggal mulai.";return;}payload.created_by=currentUser.id;const button=form.querySelector('button[type="submit"]');button.disabled=true;$("adminBannerMessage").textContent="Menyimpan...";const result=await db.from("site_banners").insert(payload);button.disabled=false;if(result.error){$("adminBannerMessage").textContent="Gagal menyimpan: "+result.error.message;return;}window.dispatchEvent(new Event("bimbelfun-banner-updated"));await loadAdminBannerManager();};
+ rows.querySelectorAll("[data-toggle-banner]").forEach(b=>b.onclick=async()=>{const item=data.find(x=>x.id===b.dataset.toggleBanner);if(!item)return;const result=await db.from("site_banners").update({is_active:!item.is_active}).eq("id",item.id);if(result.error)alert(result.error.message);else{window.dispatchEvent(new Event("bimbelfun-banner-updated"));await loadAdminBannerManager();}});
+ rows.querySelectorAll("[data-delete-banner]").forEach(b=>b.onclick=async()=>{if(!confirm("Hapus banner ini?"))return;const result=await db.from("site_banners").delete().eq("id",b.dataset.deleteBanner);if(result.error)alert(result.error.message);else{window.dispatchEvent(new Event("bimbelfun-banner-updated"));await loadAdminBannerManager();}});
+}
 async function renderAdmin(){
  const root=$("adminContent");
  if(currentView==="dashboard"){
-  root.innerHTML='<h2>Ringkasan Data</h2><div class="admin-stats" id="stats">Memuat...</div><p class="portal-muted">Pilih menu di atas untuk mengelola data. Pastikan data awal sudah dimasukkan.</p>';
+  root.innerHTML='<div class="admin-dashboard-heading"><div><h2>Ringkasan Data</h2><p id="adminDateTime" class="portal-muted admin-date-time"></p></div></div><div id="siteBannerHost"></div><div class="admin-stats" id="stats">Memuat...</div><section id="adminBannerManager" class="portal-panel report-note"></section><p class="portal-muted">Pilih menu di atas untuk mengelola data. Pastikan data awal sudah dimasukkan.</p>';
+   if(window.BimbelFunRefreshBanner)window.BimbelFunRefreshBanner();
   const names=[["Tentor","tutors"],["Murid","students"],["Program","programs"],["Kelas","classes"],["Jadwal","schedules"],["Tutor per Murid","tutor_students"],["Presensi","attendance_records"],["Tagihan","invoices"],["Pembayaran","payments"],["Pengeluaran","expenses"]];
-  const counts=await Promise.all(names.map(x=>countRows(x[1])));
+  const counts=await Promise.all(names.map(x=>countRows(x[1])));await loadAdminBannerManager();
   $("stats").innerHTML=names.map((x,i)=>'<div class="stat-card"><span>'+x[0]+'</span><strong>'+counts[i]+'</strong></div>').join("");
   const [inv,pay,exp]=await Promise.all([db.from("invoices").select("amount"),db.from("payments").select("amount"),db.from("expenses").select("amount")]);
   if(!inv.error&&!pay.error&&!exp.error){
@@ -245,21 +270,21 @@ async function loadRecords(cfg){
  const head=$("recordHead"),body=$("recordRows");
  if(error){body.innerHTML='<tr><td>'+esc(error.message)+'</td></tr>';return}
  head.innerHTML="<tr>"+cfg.fields.map(f=>"<th>"+esc(f[1])+"</th>").join("")+(cfg.table==="student_packages"?"<th>Terpakai / Sisa</th>":"")+"<th>Aksi</th></tr>";
- body.innerHTML=data.length?data.map(row=>"<tr>"+cfg.fields.map(f=>"<td>"+esc(f[0]==="class_level"?(row.class_level||row.education_level||"-"):f[0]==="status"&&cfg.table==="students"?(String(row.status||"").toLowerCase()==="off"?"Off":"Active"):row[f[0]])+"</td>").join("")+(cfg.table==="student_packages"?"<td>"+Number(row.used_meetings||0)+" / "+(Number(row.package_meetings)-Number(row.used_meetings||0))+"</td>":"")+'<td><button class="small-btn" data-edit="'+row.id+'">Ubah</button> <button class="small-btn danger" data-delete="'+row.id+'">Hapus</button>'+(cfg.table==="tutors"&&row.profile_user_id?' <button class="small-btn" data-password="'+row.id+'">Ubah Kata Sandi</button>':'')+'</td></tr>').join(""):'<tr><td colspan="'+(cfg.fields.length+1)+'">Belum ada data.</td></tr>';
+ body.innerHTML=data.length?data.map(row=>"<tr>"+cfg.fields.map(f=>"<td>"+esc(f[0]==="class_level"?(row.class_level||row.education_level||"-"):f[0]==="gender"&&String(row.gender||"").toLowerCase().startsWith("laki")?"Laki-Laki":f[0]==="status"&&cfg.table==="students"?(String(row.status||"").toLowerCase()==="off"?"Off":"Active"):row[f[0]])+"</td>").join("")+(cfg.table==="student_packages"?"<td>"+Number(row.used_meetings||0)+" / "+(Number(row.package_meetings)-Number(row.used_meetings||0))+"</td>":"")+'<td><button class="small-btn" data-edit="'+row.id+'">Ubah</button> <button class="small-btn danger" data-delete="'+row.id+'">Hapus</button>'+(cfg.table==="tutors"&&row.profile_user_id?' <button class="small-btn" data-password="'+row.id+'">Ubah Kata Sandi</button>':'')+'</td></tr>').join(""):'<tr><td colspan="'+(cfg.fields.length+1)+'">Belum ada data.</td></tr>';
  body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openRecordForm(cfg,data.find(r=>r.id===b.dataset.edit)));
  if(cfg.table==="tutors")body.querySelectorAll("[data-password]").forEach(b=>b.onclick=()=>openTutorPasswordForm(data.find(r=>r.id===b.dataset.password)));
  body.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Yakin ingin menghapus data ini?"))return;const {error}=await db.from(cfg.table).delete().eq("id",b.dataset.delete);if(error)alert(error.message);else await loadRecords(cfg)});
 }
 async function fieldControl(f,value,table){
  const [name,label,type]=f;let inputType=type==="date"?"date":type==="number"?"number":type==="time"?"time":"text";
- if(type==="student-gender")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih jenis kelamin</option>'+[["Perempuan","Perempuan"],["Laki-laki","Laki-laki"]].map(([v,t])=>'<option value="'+v+'" '+(String(value||"").toLowerCase()===v.toLowerCase()?"selected":"")+'>'+t+'</option>').join("")+'</select></label>';
+ if(type==="student-gender")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih jenis kelamin</option>'+[["Perempuan","Perempuan"],["Laki-laki","Laki-Laki"]].map(([v,t])=>'<option value="'+v+'" '+(String(value||"").toLowerCase()===v.toLowerCase()?"selected":"")+'>'+t+'</option>').join("")+'</select></label>';
  if(type==="student-status")return '<label>'+esc(label)+'<select name="'+name+'" required>'+[["active","Active"],["off","Off"]].map(([v,t])=>'<option value="'+v+'" '+(["active","aktif"].includes(String(value||"").toLowerCase())&&v==="active"||String(value||"").toLowerCase()===v?"selected":"")+'>'+t+'</option>').join("")+'</select></label>';
- if(type==="class-subject")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih mata pelajaran</option>'+["All Mapel","Calistung","English Course","Mengaji"].map(v=>'<option value="'+esc(v)+'" '+(value===v?"selected":"")+' >'+esc(v)+'</option>').join("")+'</select></label>';
+ if(type==="class-subject")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih mata pelajaran</option>'+["All Mapel","Calistung","English Course","Mengaji","Bilingual"].map(v=>'<option value="'+esc(v)+'" '+(value===v?"selected":"")+' >'+esc(v)+'</option>').join("")+'</select></label>';
   if(type==="class-grade")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih kelas</option>'+["PAUD","TK A","TK B",...Array.from({length:6},(_,i)=>"SD Kelas "+(i+1)),...Array.from({length:3},(_,i)=>"SMP Kelas "+(i+7)),...Array.from({length:3},(_,i)=>"SMA Kelas "+(i+10)),"Kelompok Belajar"].map(v=>'<option value="'+esc(v)+'" '+(value===v?"selected":"")+'>'+esc(v)+'</option>').join("")+'</select></label>';
  if(type==="group-size")return '<label>'+esc(label)+'<select name="'+name+'"><option value="">Pilih jumlah murid (opsional)</option>'+[1,2,3,4,5].map(v=>'<option value="'+v+'" '+(Number(value)===v?"selected":"")+'>'+v+' murid</option>').join("")+'</select></label>';
   if(type==="class-day"){const days=["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"],chosen=String(value||"").split(",").map(x=>x.trim());return '<label>'+esc(label)+'<select name="'+name+'" multiple size="5" required>'+days.map(v=>'<option value="'+v+'" '+(chosen.includes(v)?"selected":"")+'>'+v+'</option>').join("")+'</select><small class="portal-muted">Pilih satu atau beberapa hari.</small></label>'}
   if(type==="education")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih jenjang</option>'+["PAUD","TK A","TK B",...Array.from({length:6},(_,i)=>"SD KELAS "+(i+1)),...Array.from({length:3},(_,i)=>"SMP KELAS "+(i+7)),...Array.from({length:3},(_,i)=>"SMA KELAS "+(i+10))].map(v=>'<option value="'+esc(v)+'" '+(value===v?"selected":"")+' >'+esc(v)+'</option>').join("")+'</select></label>';
- if(type==="subject")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih mata pelajaran</option>'+["Calistung","All Mapel","English Course","Mengaji","Kreativitas"].map(v=>'<option value="'+esc(v)+'" '+(value===v?"selected":"")+' >'+esc(v)+'</option>').join("")+'</select></label>';
+ if(type==="subject")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="">Pilih mata pelajaran</option>'+["Calistung","All Mapel","English Course","Mengaji","Kreativitas","Bilingual"].map(v=>'<option value="'+esc(v)+'" '+(value===v?"selected":"")+' >'+esc(v)+'</option>').join("")+'</select></label>';
  if(type==="package-count")return '<label>'+esc(label)+'<select name="'+name+'" required>'+[4,8,12,16].map(v=>'<option value="'+v+'" '+(Number(value||4)===v?"selected":"")+' >'+v+' pertemuan</option>').join("")+'</select></label>';
  if(type==="package-status"||type==="invoice-status")return '<label>'+esc(label)+'<select name="'+name+'">'+(type==="package-status"?["active","pending","off"]:["unpaid","partial","paid"]).map(v=>'<option value="'+v+'" '+(value===v?"selected":"")+' >'+(v==="active"?"Active":v==="pending"?"Pending":v==="off"?"Off":v)+'</option>').join("")+'</select></label>';
  if(type==="duration")return '<label>'+esc(label)+'<select name="'+name+'" required><option value="60" '+(String(value??60)==="60"?"selected":"")+' >60 menit</option><option value="90" '+(String(value)==="90"?"selected":"")+' >90 menit</option><option value="120" '+(String(value)==="120"?"selected":"")+' >120 menit</option></select></label>';
@@ -281,7 +306,7 @@ async function openClassScheduleForm(cfg,row=null){
  const fallbackDays=String(row?.class_day||"").split(",").map(x=>Object.keys(dayNames).find(k=>dayNames[k]===x.trim())).filter(Boolean).map(Number);
  const chosenDays=days.length?days:fallbackDays;
  const firstSchedule=activeSchedules[0]||row?.schedules?.[0]||{};
- const subjects=["Calistung","All Mapel","English Course","Mengaji","Kreativitas"];
+ const subjects=["Calistung","All Mapel","English Course","Bilingual","Mengaji","Kreativitas"];
  const classGrades=["PAUD","TK A","TK B",...Array.from({length:6},(_,i)=>"SD Kelas "+(i+1)),...Array.from({length:3},(_,i)=>"SMP Kelas "+(i+7)),...Array.from({length:3},(_,i)=>"SMA Kelas "+(i+10)),"Kelompok Belajar"];
  const packageMeetings=[4,8,12,16];
  const opts=(items,value,label)=>items.map(x=>'<option value="'+esc(x[value])+'" '+(String(x[value])===String(label)?"selected":"")+'>'+esc(x[label])+'</option>').join("");
@@ -436,12 +461,35 @@ if(selectedLoginRole){
  $("loginForm").classList.add("portal-hidden");
  loginMessage("Jenis login tidak ditemukan. Gunakan tautan login dari halaman utama.");
 }
+let adminViewHistory=[];
+function switchAdminView(view,remember=true){
+ if(!currentUser||!view)return;
+ if(remember&&currentView!==view)adminViewHistory.push(currentView);
+ currentView=view;
+ $("adminTabs").querySelectorAll("button[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===view));
+ $("adminQuickMenu")?.classList.add("portal-hidden");
+ $("adminQuickNav")?.querySelector('[data-quick-action="menu"]')?.setAttribute("aria-expanded","false");
+ renderAdmin();
+}
 $("adminTabs").addEventListener("click",e=>{
  const b=e.target.closest("button[data-view]");
  if(!b||!currentUser)return;
- currentView=b.dataset.view;
- $("adminTabs").querySelectorAll("button[data-view]").forEach(x=>x.classList.toggle("active",x===b));
- renderAdmin();
+ switchAdminView(b.dataset.view);
+});
+$("adminQuickNav")?.addEventListener("click",e=>{
+ const viewButton=e.target.closest("[data-quick-view]");
+ if(viewButton){switchAdminView(viewButton.dataset.quickView);return;}
+ const action=e.target.closest("[data-quick-action]")?.dataset.quickAction;
+ if(!action||!currentUser)return;
+ if(action==="menu"){
+  const menu=$("adminQuickMenu"),open=menu.classList.contains("portal-hidden");
+  menu.classList.toggle("portal-hidden",!open);
+  $("adminQuickNav").querySelector('[data-quick-action="menu"]').setAttribute("aria-expanded",String(open));
+ }else if(action==="home"){switchAdminView("dashboard");}
+ else if(action==="back"){
+  const previous=adminViewHistory.pop();
+  switchAdminView(previous||"dashboard",false);
+ }
 });
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();

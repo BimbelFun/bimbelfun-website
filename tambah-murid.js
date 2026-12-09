@@ -3,6 +3,7 @@ const SUPABASE_URL="https://eoghhxnxugvsxxjotenu.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_XNEladKm2lliq4h40XMcTQ_qsarZcTe";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
+let tutorRecordId=null;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function loginMessage(value){$("loginMessage").textContent=value}
 function formMessage(value,isError=false){$("formMessage").textContent=value;$("formMessage").classList.toggle("portal-error",isError)}
@@ -14,6 +15,7 @@ async function showTutorApp(session){
   }
   const {data:tutor,error:tutorError}=await db.from("tutors").select("id").eq("profile_user_id",session.user.id).single();
   if(tutorError||!tutor){await db.auth.signOut();$("appPanel").classList.add("portal-hidden");$("loginPanel").classList.remove("portal-hidden");loginMessage("Akun login belum terhubung dengan data Tentor. Hubungi Admin.");return}
+  tutorRecordId=tutor.id;
   $("loginPanel").classList.add("portal-hidden");
   $("appPanel").classList.remove("portal-hidden");
   $("welcome").textContent="Login sebagai "+(profile.full_name||"Tentor");
@@ -21,9 +23,10 @@ async function showTutorApp(session){
 }
 async function loadMyStudents(){
   const body=$("myStudents");
-  const {data,error}=await db.from("students").select("id,full_name,education_level,school_name,guardian_name").order("full_name",{ascending:true});
-  if(error){body.innerHTML='<tr><td colspan="4">'+esc(error.message)+'</td></tr>';return}
-  body.innerHTML=data?.length?data.map(student=>'<tr><td>'+esc(student.full_name)+'</td><td>'+esc(student.education_level||"-")+'</td><td>'+esc(student.school_name||"-")+'</td><td>'+esc(student.guardian_name||"-")+'</td></tr>').join(""):'<tr><td colspan="4">Belum ada murid yang terhubung dengan akun Anda.</td></tr>';
+  if(!tutorRecordId){body.innerHTML='<tr><td colspan="5">Akun Tentor belum siap.</td></tr>';return}
+  const {data,error}=await db.from("student_registration_requests").select("id,full_name,education_level,school_name,guardian_name,status,created_at").eq("submitted_by_tutor_id",tutorRecordId).order("created_at",{ascending:false});
+  if(error){body.innerHTML='<tr><td colspan="5">'+esc(error.message)+'</td></tr>';return}
+  body.innerHTML=data?.length?data.map(student=>'<tr><td>'+esc(student.full_name)+'</td><td>'+esc(student.education_level||"-")+'</td><td>'+esc(student.school_name||"-")+'</td><td>'+esc(student.guardian_name||"-")+'</td><td>'+esc(student.status==="approved"?"Disetujui":student.status==="rejected"?"Ditolak":"Menunggu verifikasi")+'</td></tr>').join(""):'<tr><td colspan="5">Belum ada pengajuan murid dari akun Anda.</td></tr>';
 }
 $("loginForm").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -57,7 +60,7 @@ $("studentForm").addEventListener("submit",async event=>{
   button.disabled=false;
   if(error){formMessage("Data belum tersimpan: "+error.message,true);return}
   form.reset();
-  formMessage("Data murid berhasil disimpan dan otomatis terhubung dengan akun Tentor Anda.");
+  formMessage("Pengajuan murid berhasil dikirim. Data akan aktif setelah diverifikasi Admin.");
   await loadMyStudents();
 });
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});

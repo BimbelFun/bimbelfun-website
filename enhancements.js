@@ -21,9 +21,41 @@ const baseLoadRecords=loadRecords;
 const baseOpenRecordForm=openRecordForm;
 
 function addAdminTabs(){
- const nav=byId("adminTabs"); if(!nav || nav.querySelector("[data-view='content_tasks']")) return;
- const items=[["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"]];
+ const nav=byId("adminTabs"); if(!nav || nav.querySelector("[data-view='student_registrations']")) return;
+ const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["activity_documentation","📷","Dokumentasi Kegiatan"],["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"]];
  items.forEach(([view,icon,label])=>nav.insertAdjacentHTML("beforeend","<button data-view='"+view+"'><span class='nav-icon'>"+icon+"</span><span>"+label+"</span></button>"));
+}
+async function renderAdminStudentRegistrations(){
+ const root=byId("adminContent");
+ root.innerHTML="<h2>Verifikasi Pendaftaran Murid</h2><p class='portal-muted'>Periksa dan koreksi data sebelum menyetujui pengajuan. Murid baru masuk ke database aktif setelah Admin menyetujuinya.</p><div id='bfStudentRegistrationList'>Memuat pengajuan...</div>";
+ const {data,error}=await db.from("student_registration_requests").select("id,full_name,gender,education_level,school_name,guardian_name,guardian_phone,address,source,status,admin_note,created_at,submitted_by_tutor_id,tutors(full_name)").eq("status","pending").order("created_at",{ascending:true}).limit(200);
+ const list=byId("bfStudentRegistrationList");
+ if(error){list.textContent="Gagal memuat pengajuan: "+safe(error.message);return;}
+ if(!data?.length){list.innerHTML="<p class='portal-muted'>Tidak ada pengajuan yang menunggu verifikasi.</p>";return;}
+ list.innerHTML=data.map(r=>"<article class='bf-feature-card' data-student-request='"+r.id+"'><strong>"+safe(r.full_name)+"</strong><div class='portal-muted'>Sumber: "+(r.source==="tutor"?"Tentor · "+safe(r.tutors?.full_name||"-"):"Pendaftaran online orang tua")+" · "+safe(r.created_at?.slice(0,16).replace("T"," "))+"</div><form class='admin-form' data-request-edit='"+r.id+"'><label>Nama murid<input name='full_name' maxlength='150' required value='"+safe(r.full_name)+"'></label><label>Jenis kelamin<select name='gender'><option value=''>Belum diisi</option><option value='Perempuan' "+(r.gender==="Perempuan"?"selected":"")+">Perempuan</option><option value='Laki-laki' "+(String(r.gender||"").toLowerCase().startsWith("laki")?"selected":"")+">Laki-Laki</option></select></label><label>Jenjang pendidikan<input name='education_level' value='"+safe(r.education_level||"")+"'></label><label>Sekolah<input name='school_name' value='"+safe(r.school_name||"")+"'></label><label>Nama orang tua/wali<input name='guardian_name' value='"+safe(r.guardian_name||"")+"'></label><label>Nomor WhatsApp wali<input name='guardian_phone' value='"+safe(r.guardian_phone||"")+"'></label><label>Alamat<textarea name='address' rows='2'>"+safe(r.address||"")+"</textarea></label><label>Catatan Admin<textarea name='admin_note' rows='2'>"+safe(r.admin_note||"")+"</textarea></label><button class='small-btn' type='submit'>Simpan Koreksi</button><span class='portal-muted' data-request-message></span></form><div class='portal-actions'><button class='portal-btn' type='button' data-request-approve='"+r.id+"'>Setujui & Aktifkan Murid</button><button class='small-btn danger' type='button' data-request-reject='"+r.id+"'>Tolak Pengajuan</button></div></article>").join("");
+ list.querySelectorAll("[data-request-edit]").forEach(form=>form.addEventListener("submit",async e=>{
+  e.preventDefault();const values=Object.fromEntries(new FormData(form).entries()),id=form.dataset.requestEdit;
+  const {admin_note,...studentFields}=values;
+  const {error}=await db.from("student_registration_requests").update({...studentFields,admin_note:admin_note||null}).eq("id",id).eq("status","pending");
+  const msg=form.querySelector("[data-request-message]");msg.textContent=error?"Gagal menyimpan: "+error.message:"Koreksi tersimpan.";
+ }));
+ list.querySelectorAll("[data-request-approve]").forEach(button=>button.onclick=async()=>{
+  const card=button.closest("[data-student-request]"),form=card.querySelector("[data-request-edit]"),values=Object.fromEntries(new FormData(form).entries()),{admin_note,...studentFields}=values;
+  if(!confirm("Simpan koreksi, setujui pengajuan, dan aktifkan murid di database?"))return;
+  button.disabled=true;
+  const saved=await db.from("student_registration_requests").update({...studentFields,admin_note:admin_note||null}).eq("id",button.dataset.requestApprove).eq("status","pending");
+  if(saved.error){alert("Gagal menyimpan koreksi: "+saved.error.message);button.disabled=false;return;}
+  const {error}=await db.rpc("bimbelfun_admin_review_student_registration",{p_request_id:button.dataset.requestApprove,p_approve:true,p_admin_note:admin_note||null});
+  if(error){alert("Gagal menyetujui: "+error.message);button.disabled=false;return;}
+  alert("Pengajuan disetujui. Murid sudah aktif.");await renderAdminStudentRegistrations();
+ });
+ list.querySelectorAll("[data-request-reject]").forEach(button=>button.onclick=async()=>{
+  const card=button.closest("[data-student-request]"),note=card.querySelector("[name='admin_note']").value;
+  if(!confirm("Tolak pengajuan murid ini?"))return;
+  button.disabled=true;const {error}=await db.rpc("bimbelfun_admin_review_student_registration",{p_request_id:button.dataset.requestReject,p_approve:false,p_admin_note:note||null});
+  if(error){alert("Gagal menolak: "+error.message);button.disabled=false;return;}
+  await renderAdminStudentRegistrations();
+ });
 }
 async function getPendingBankRequests(){
  const {data,error}=await db.from("tutor_bank_access_requests").select("id,question_id,requester_tutor_id,requested_at").eq("status","pending").order("requested_at",{ascending:true}).limit(100);
@@ -238,6 +270,43 @@ async function renderTutorProgressReports(){
  }
  await load();
 }
+async function renderTutorDocumentation(){
+ const root=byId("bfTutorDocumentationSection");if(!root)return;
+ const assigned=await getTutorDirectoryData();
+ if(assigned.error){root.textContent=assigned.error;return;}
+ root.innerHTML="<h2>Dokumentasi Kegiatan</h2><p class='portal-muted'>Unggah foto kegiatan belajar bersama murid. Foto hanya dapat dilihat oleh Tentor pemilik dan Admin.</p><form id='bfTutorDocumentationForm' class='admin-form'><label>Judul kegiatan<input name='title' maxlength='150' required placeholder='Contoh: Belajar mengenal huruf'></label><label>Murid (opsional untuk kegiatan kelompok)<select name='student_id'><option value=''>Kegiatan kelompok / umum</option>"+(assigned.students||[]).map(s=>"<option value='"+s.id+"'>"+safe(s.full_name)+"</option>").join("")+"</select></label><label>Tanggal kegiatan<input name='activity_date' type='date' value='"+new Date().toISOString().slice(0,10)+"' required></label><label>Catatan kegiatan<textarea name='description' rows='2' maxlength='1000'></textarea></label><label>Foto kegiatan (JPG, PNG, WEBP · maks. 8 MB)<input name='photo' type='file' accept='image/jpeg,image/png,image/webp' required></label><button class='portal-btn' type='submit'>Unggah Dokumentasi</button><p id='bfTutorDocumentationMessage' class='portal-muted' role='status'></p></form><h3>Arsip Dokumentasi Saya</h3><div id='bfTutorDocumentationList'>Memuat...</div>";
+ const form=byId("bfTutorDocumentationForm");
+ form.onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(form),file=fd.get("photo"),msg=byId("bfTutorDocumentationMessage");
+  if(!(file instanceof File)||!file.size){msg.textContent="Pilih foto terlebih dahulu.";return;}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8388608){msg.textContent="Format foto harus JPG, PNG, atau WEBP dan maksimal 8 MB.";return;}
+  const button=form.querySelector("button[type='submit']");button.disabled=true;msg.textContent="Mengunggah foto...";
+  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp",path=tutorRecord.id+"/"+crypto.randomUUID()+"."+ext;
+  const uploaded=await db.storage.from("tutor-activity-docs").upload(path,file,{contentType:file.type,upsert:false});
+  if(uploaded.error){msg.textContent="Gagal mengunggah foto: "+uploaded.error.message;button.disabled=false;return;}
+  const saved=await db.from("tutor_activity_documentation").insert({tutor_id:tutorRecord.id,student_id:fd.get("student_id")||null,title:fd.get("title"),description:fd.get("description")||null,activity_date:fd.get("activity_date"),file_path:path,file_name:file.name,mime_type:file.type,file_size:file.size});
+  if(saved.error){await db.storage.from("tutor-activity-docs").remove([path]);msg.textContent="Gagal menyimpan arsip: "+saved.error.message;button.disabled=false;return;}
+  form.reset();form.elements.activity_date.value=new Date().toISOString().slice(0,10);msg.textContent="Dokumentasi berhasil disimpan.";button.disabled=false;await loadOwnDocs();
+ };
+ async function loadOwnDocs(){
+  const list=byId("bfTutorDocumentationList");
+  const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,students(full_name)").eq("tutor_id",tutorRecord.id).order("activity_date",{ascending:false}).limit(100);
+  if(error){list.textContent=error.message;return;}
+  const cards=await Promise.all((data||[]).map(async d=>{const {data:signed}=await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600);return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · "+safe(d.students?.full_name||"Kegiatan kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p><div class='portal-actions'><a class='small-btn' href='"+safe(signed?.signedUrl||"#")+"' target='_blank' rel='noopener'>Lihat Foto</a><button class='small-btn danger' data-delete-own-doc='"+d.id+"'>Hapus</button></div></article>";}));
+  list.innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada dokumentasi kegiatan.</p>";
+  list.querySelectorAll("[data-delete-own-doc]").forEach(b=>b.onclick=async()=>{const doc=data.find(x=>x.id===b.dataset.deleteOwnDoc);if(!doc||!confirm("Hapus dokumentasi ini?"))return;const removed=await db.from("tutor_activity_documentation").delete().eq("id",doc.id);if(removed.error){alert(removed.error.message);return;}await db.storage.from("tutor-activity-docs").remove([doc.file_path]);await loadOwnDocs();});
+ }
+ await loadOwnDocs();
+}
+async function renderAdminDocumentation(){
+ const root=byId("adminContent");
+ root.innerHTML="<h2>Dokumentasi Kegiatan Tentor</h2><p class='portal-muted'>Arsip foto kegiatan dari seluruh Tentor. Foto hanya dapat dilihat Admin dan Tentor pemilik.</p><div id='bfAdminDocumentationList'>Memuat dokumentasi...</div>";
+ const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,tutors(full_name),students(full_name)").order("activity_date",{ascending:false}).limit(500);
+ const list=byId("bfAdminDocumentationList");
+ if(error){list.textContent=error.message;return;}
+ const cards=await Promise.all((data||[]).map(async d=>{const {data:signed}=await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600);return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · Tentor: "+safe(d.tutors?.full_name||"-")+" · Murid: "+safe(d.students?.full_name||"Kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p></article>";}));
+ list.innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada dokumentasi yang diunggah.</p>";
+}
 async function renderTutorPayroll(){
  const root=byId("bfTutorPayrollSection");
  const {data,error}=await db.from("tutor_payrolls").select("*").eq("tutor_id",tutorRecord.id).order("period_start",{ascending:false});
@@ -248,17 +317,33 @@ async function renderTutorBankQuestions(){
  const section=byId("learningResources");if(!section)return;
  let host=byId("bfTutorBankWorkspace");
  if(!host){host=document.createElement("div");host.id="bfTutorBankWorkspace";host.className="bf-feature-card";section.insertBefore(host,section.firstChild);}
- host.innerHTML="<h2>Bank Soal Tentor</h2><p class='portal-muted'>Soal yang Anda buat langsung tersimpan. Tentor lain harus meminta izin Admin untuk melihat isi soal.</p><form id='bfBankQuestionForm' class='admin-form'><h3>Tambah Soal</h3><label>Judul soal<input name='title' required></label><div class='form-grid'><label>Jenjang<input name='education_level' placeholder='SD / SMP / SMA'></label><label>Kelas<input name='grade' placeholder='Kelas 5'></label></div><div class='form-grid'><label>Mata pelajaran<input name='subject' required></label><label>Topik<input name='topic'></label></div><label>Jenis soal<select name='question_type'><option value='essay'>Uraian</option><option value='multiple_choice'>Pilihan ganda</option></select></label><label>Pertanyaan<textarea name='question_text' rows='3' required></textarea></label><label>Pilihan jawaban (satu per baris, khusus pilihan ganda)<textarea name='options' rows='4' placeholder='A. ...&#10;B. ...&#10;C. ...'></textarea></label><label>Jawaban benar<textarea name='correct_answer' rows='2'></textarea></label><label>Pembahasan<textarea name='explanation' rows='2'></textarea></label><button class='portal-btn' type='submit' id='bfBankQuestionSubmit'>Simpan Soal</button><p id='bfBankQuestionMessage' class='portal-muted'></p></form><h3>Daftar Bank Soal</h3><div id='bfBankQuestionList'>Memuat...</div><div id='bfBankQuestionDetail'></div>";
+ host.innerHTML="<h2>Bank Soal Tentor</h2><p class='portal-muted'>Soal yang Anda buat langsung tersimpan. Tentor lain harus meminta izin Admin untuk melihat isi soal.</p><form id='bfBankQuestionForm' class='admin-form'><h3>Tambah Soal</h3><label>Judul soal<input name='title' required></label><div class='form-grid'><label>Jenjang<input name='education_level' placeholder='SD / SMP / SMA'></label><label>Kelas<input name='grade' placeholder='Kelas 5'></label></div><div class='form-grid'><label>Mata pelajaran<input name='subject' required></label><label>Topik<input name='topic'></label></div><label>Jenis soal<select name='question_type'><option value='essay'>Uraian</option><option value='multiple_choice'>Pilihan ganda</option></select></label><label>Pertanyaan / ringkasan<textarea name='question_text' rows='3' placeholder='Boleh dikosongkan jika mengunggah dokumen.'></textarea></label><label>Pilihan jawaban (satu per baris, khusus pilihan ganda)<textarea name='options' rows='4' placeholder='A. ...&#10;B. ...&#10;C. ...'></textarea></label><label>Jawaban benar<textarea name='correct_answer' rows='2'></textarea></label><label>Pembahasan<textarea name='explanation' rows='2'></textarea></label><label>Lampiran Bank Soal (PDF, DOC, DOCX, PPT, PPTX · maks. 20 MB)<input name='attachment' type='file' accept='.pdf,.doc,.docx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation'></label><p id='bfBankCurrentFile' class='portal-muted'></p><button class='portal-btn' type='submit' id='bfBankQuestionSubmit'>Simpan Soal</button><p id='bfBankQuestionMessage' class='portal-muted'></p></form><h3>Daftar Bank Soal</h3><div id='bfBankQuestionList'>Memuat...</div><div id='bfBankQuestionDetail'></div>";
  let editingQuestionId=null;
  byId("bfBankQuestionForm").onsubmit=async e=>{
-  e.preventDefault();const fd=new FormData(e.currentTarget),type=fd.get("question_type");
-  const opts=type==="multiple_choice"?String(fd.get("options")||"").split("\n").map(x=>x.trim()).filter(Boolean):[];
-  const payload={owner_tutor_id:tutorRecord.id,title:fd.get("title"),education_level:fd.get("education_level")||null,grade:fd.get("grade")||null,subject:fd.get("subject"),topic:fd.get("topic")||null,question_type:type,question_text:fd.get("question_text"),options:opts,correct_answer:fd.get("correct_answer")||null,explanation:fd.get("explanation")||null};
-  const result=editingQuestionId?await db.from("tutor_bank_questions").update(payload).eq("id",editingQuestionId):await db.from("tutor_bank_questions").insert(payload);
-  byId("bfBankQuestionMessage").textContent=result.error?"Gagal menyimpan soal: "+result.error.message:(editingQuestionId?"Perubahan soal berhasil disimpan.":"Soal berhasil ditambahkan ke Bank Soal Anda.");
-  if(!result.error){editingQuestionId=null;e.currentTarget.reset();byId("bfBankQuestionSubmit").textContent="Simpan Soal";await load();}
- };
- async function load(){
+   e.preventDefault();const fd=new FormData(e.currentTarget),type=fd.get("question_type"),file=fd.get("attachment");
+   const opts=type==="multiple_choice"?String(fd.get("options")||"").split("\n").map(x=>x.trim()).filter(Boolean):[];
+   const mimeByExt={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"},allowedTypes=Object.values(mimeByExt);
+   const ext=file?.name?.split(".").pop().toLowerCase(),mime=allowedTypes.includes(file?.type)?file.type:mimeByExt[ext];
+   if(file?.size&&(!mime||file.size>20971520)){byId("bfBankQuestionMessage").textContent="Lampiran harus PDF, DOC, DOCX, PPT, atau PPTX dan maksimal 20 MB.";return;}
+   const existing=editingQuestionId?await db.from("tutor_bank_question_files").select("file_path,file_name").eq("question_id",editingQuestionId).maybeSingle():{data:null,error:null};
+   if(existing.error){byId("bfBankQuestionMessage").textContent="Gagal memeriksa lampiran: "+existing.error.message;return;}
+   if(!String(fd.get("question_text")||"").trim()&&!file?.size&&!existing.data){byId("bfBankQuestionMessage").textContent="Isi pertanyaan atau unggah satu dokumen Bank Soal.";return;}
+   const payload={owner_tutor_id:tutorRecord.id,title:fd.get("title"),education_level:fd.get("education_level")||null,grade:fd.get("grade")||null,subject:fd.get("subject"),topic:fd.get("topic")||null,question_type:type,question_text:String(fd.get("question_text")||"").trim()||null,options:opts,correct_answer:fd.get("correct_answer")||null,explanation:fd.get("explanation")||null};
+   const result=editingQuestionId?await db.from("tutor_bank_questions").update(payload).eq("id",editingQuestionId).select("id").single():await db.from("tutor_bank_questions").insert(payload).select("id").single();
+   if(result.error){byId("bfBankQuestionMessage").textContent="Gagal menyimpan soal: "+result.error.message;return;}
+   const questionId=result.data.id;
+   if(file?.size){
+    const path=tutorRecord.id+"/"+questionId+"/"+crypto.randomUUID()+"."+ext;
+    const uploaded=await db.storage.from("tutor-bank-files").upload(path,file,{contentType:mime,upsert:false});
+    if(uploaded.error){editingQuestionId=questionId;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi lampiran gagal diunggah: "+uploaded.error.message;return;}
+    const saved=await db.from("tutor_bank_question_files").upsert({question_id:questionId,owner_tutor_id:tutorRecord.id,file_path:path,file_name:file.name,mime_type:mime,file_size:file.size},{onConflict:"question_id"});
+    if(saved.error){await db.storage.from("tutor-bank-files").remove([path]);editingQuestionId=questionId;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi data lampiran gagal disimpan: "+saved.error.message;return;}
+    if(existing.data?.file_path)await db.storage.from("tutor-bank-files").remove([existing.data.file_path]);
+   }
+   byId("bfBankQuestionMessage").textContent=editingQuestionId?"Perubahan soal berhasil disimpan.":"Soal berhasil ditambahkan ke Bank Soal Anda.";
+   editingQuestionId=null;e.currentTarget.reset();byId("bfBankQuestionSubmit").textContent="Simpan Soal";byId("bfBankCurrentFile").textContent="";await load();
+  };
+  async function load(){
   const [catalog,grants,requests,tutors]=await Promise.all([
    db.from("tutor_bank_question_catalog").select("*").order("created_at",{ascending:false}).limit(500),
    db.from("tutor_bank_access_grants").select("question_id").eq("tutor_id",tutorRecord.id),
@@ -266,19 +351,24 @@ async function renderTutorBankQuestions(){
    db.from("tutors").select("id,full_name")
   ]);
   if(catalog.error){byId("bfBankQuestionList").textContent=catalog.error.message;return;}
+  const ids=(catalog.data||[]).map(x=>x.id);
+  const files=ids.length?await db.from("tutor_bank_question_files").select("question_id,file_path,file_name").in("question_id",ids):{data:[],error:null};
+  const fileMap=new Map((files.data||[]).map(x=>[x.question_id,x]));
   const grantSet=new Set((grants.data||[]).map(x=>x.question_id)),reqMap=new Map();
   (requests.data||[]).forEach(x=>{if(!reqMap.has(x.question_id))reqMap.set(x.question_id,x);});
   const tutorMap=new Map((tutors.data||[]).map(x=>[x.id,x.full_name]));
-  byId("bfBankQuestionList").innerHTML=(catalog.data||[]).map(q=>{
-   const own=q.owner_tutor_id===tutorRecord.id,granted=grantSet.has(q.id),req=reqMap.get(q.id);
+  const cards=await Promise.all((catalog.data||[]).map(async q=>{
+   const own=q.owner_tutor_id===tutorRecord.id,granted=grantSet.has(q.id),req=reqMap.get(q.id),file=fileMap.get(q.id);
    const action=own||granted?"<button class='small-btn' data-view-question='"+q.id+"'>Lihat soal</button>":req?.status==="pending"?"<span class='portal-muted'>Menunggu persetujuan Admin</span>":"<button class='small-btn' data-request-question='"+q.id+"'>"+(req?.status==="rejected"?"Ajukan akses lagi":"Minta akses")+"</button>";
-   return "<article class='bf-feature-card'><strong>"+safe(q.title)+"</strong><div>"+safe(q.subject)+" · "+safe(q.grade||q.education_level||"-")+" · Pemilik: "+safe(tutorMap.get(q.owner_tutor_id)||"Tentor")+"</div><div class='portal-actions'>"+action+(own?" <button class='small-btn' data-edit-question='"+q.id+"'>Ubah</button> <button class='small-btn danger' data-delete-question='"+q.id+"'>Hapus</button>":"")+"</div></article>";
-  }).join("")||"<p class='portal-muted'>Belum ada soal.</p>";
+   let fileLink="";if(file&&(own||granted)){const signed=await db.storage.from("tutor-bank-files").createSignedUrl(file.file_path,3600);if(signed.data?.signedUrl)fileLink="<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(file.file_name)+"'>Unduh "+safe(file.file_name)+"</a>";}
+   return "<article class='bf-feature-card'><strong>"+safe(q.title)+"</strong><div>"+safe(q.subject)+" · "+safe(q.grade||q.education_level||"-")+" · Pemilik: "+safe(tutorMap.get(q.owner_tutor_id)||"Tentor")+"</div><div class='portal-actions'>"+action+fileLink+(own?" <button class='small-btn' data-edit-question='"+q.id+"'>Ubah</button> <button class='small-btn danger' data-delete-question='"+q.id+"'>Hapus</button>":"")+"</div></article>";
+  }));
+  byId("bfBankQuestionList").innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada soal.</p>";
   byId("bfBankQuestionList").querySelectorAll("[data-view-question]").forEach(b=>b.onclick=async()=>{
    const {data,error}=await db.from("tutor_bank_questions").select("*").eq("id",b.dataset.viewQuestion).single();
    if(error){alert("Akses belum disetujui atau soal tidak ditemukan: "+error.message);return;}
    const detail=byId("bfBankQuestionDetail");
-   detail.innerHTML="<article class='bf-feature-card'><h3>"+safe(data.title)+"</h3><div>"+safe(data.subject)+" · "+safe(data.grade||"-")+"</div><p>"+safe(data.question_text)+"</p>"+(data.options||[]).map(x=>"<div>"+safe(x)+"</div>").join("")+"<p><b>Jawaban:</b> "+safe(data.correct_answer||"-")+"</p><p><b>Pembahasan:</b> "+safe(data.explanation||"-")+"</p></article>";
+   const attached=await db.from("tutor_bank_question_files").select("file_path,file_name").eq("question_id",data.id).maybeSingle();const signed=attached.data?await db.storage.from("tutor-bank-files").createSignedUrl(attached.data.file_path,3600):{data:null};detail.innerHTML="<article class='bf-feature-card'><h3>"+safe(data.title)+"</h3><div>"+safe(data.subject)+" · "+safe(data.grade||"-")+"</div><p>"+safe(data.question_text||"")+"</p>"+(signed.data?.signedUrl?"<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(attached.data.file_name)+"'>Buka / Unduh "+safe(attached.data.file_name)+"</a>":"")+(data.options||[]).map(x=>"<div>"+safe(x)+"</div>").join("")+"<p><b>Jawaban:</b> "+safe(data.correct_answer||"-")+"</p><p><b>Pembahasan:</b> "+safe(data.explanation||"-")+"</p></article>";
   });
   byId("bfBankQuestionList").querySelectorAll("[data-request-question]").forEach(b=>b.onclick=async()=>{
    const {error}=await db.from("tutor_bank_access_requests").insert({question_id:b.dataset.requestQuestion,requester_tutor_id:tutorRecord.id});
@@ -290,11 +380,13 @@ async function renderTutorBankQuestions(){
    const form=byId("bfBankQuestionForm");
    ["title","education_level","grade","subject","topic","question_type","question_text","correct_answer","explanation"].forEach(k=>form.elements[k].value=data[k]??"");
    form.elements.options.value=(data.options||[]).join("\n");
-   editingQuestionId=data.id;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";
+   editingQuestionId=data.id;const current=await db.from("tutor_bank_question_files").select("file_name").eq("question_id",data.id).maybeSingle();byId("bfBankCurrentFile").textContent=current.data?.file_name?"Lampiran saat ini: "+current.data.file_name:"Belum ada lampiran.";byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";
    form.scrollIntoView({behavior:"smooth",block:"start"});
   });
   byId("bfBankQuestionList").querySelectorAll("[data-delete-question]").forEach(b=>b.onclick=async()=>{
-   if(!confirm("Hapus soal yang Anda buat?"))return;
+   if(!confirm("Hapus soal dan lampirannya?"))return;
+   const existing=await db.from("tutor_bank_question_files").select("file_path").eq("question_id",b.dataset.deleteQuestion).maybeSingle();
+   if(existing.data?.file_path)await db.storage.from("tutor-bank-files").remove([existing.data.file_path]);
    const {error}=await db.from("tutor_bank_questions").delete().eq("id",b.dataset.deleteQuestion);
    if(error)alert(error.message);else await load();
   });
@@ -333,8 +425,9 @@ function tutorGenderLabel(value){
 }
 async function renderTutorDashboard(){
  const root=byId("bfTutorDashboardSection");if(!root)return;
- root.innerHTML="<div class='bf-tutor-welcome'><div><span class='bf-tutor-kicker'>BIMBEL FUN · TUTOR SPACE</span><h2>Halo, "+safe(tutorRecord?.full_name||"Tentor")+"! 👋</h2><p>Semangat mendampingi murid tumbuh dan belajar hari ini.</p></div><span class='bf-tutor-welcome-mark'>✦</span></div><div class='bf-tutor-stat-grid'><article class='bf-tutor-stat bf-stat-mint'><span class='bf-stat-icon'>👧</span><small>Murid yang diajar</small><strong id='bfTutorStudentCount'>—</strong></article><article class='bf-tutor-stat bf-stat-lilac'><span class='bf-stat-icon'>🏫</span><small>Total kelas</small><strong id='bfTutorClassCount'>—</strong></article><article class='bf-tutor-stat bf-stat-peach'><span class='bf-stat-icon'>👦</span><small>Murid laki-laki</small><strong id='bfTutorMaleCount'>—</strong></article><article class='bf-tutor-stat bf-stat-yellow'><span class='bf-stat-icon'>👧</span><small>Murid perempuan</small><strong id='bfTutorFemaleCount'>—</strong></article></div><div class='bf-tutor-chart-grid'><article class='bf-tutor-chart-card'><h3>Komposisi Gender Murid</h3><div id='bfTutorGenderChart' class='bf-gender-chart-wrap'><div class='bf-donut'><span>—</span></div><div class='bf-chart-legend'></div></div></article><article class='bf-tutor-chart-card'><h3>Ringkasan Kelas</h3><div id='bfTutorClassChart' class='bf-class-chart'><p class='portal-muted'>Memuat data kelas...</p></div></article></div><p class='bf-tutor-dashboard-note'>Terima kasih sudah menjadi bagian dari perjalanan belajar murid bersama Bimbel Fun. 💚</p>";
- const data=await getTutorDirectoryData();
+ root.innerHTML="<div id='siteBannerHost'></div><div class='bf-tutor-welcome'><div><span class='bf-tutor-kicker'>BIMBEL FUN · TUTOR SPACE</span><h2>Halo, "+safe(tutorRecord?.full_name||"Tentor")+"! 👋</h2><p>Semangat mendampingi murid tumbuh dan belajar hari ini.</p><p id='bfTutorDateTime' class='bf-tutor-clock'></p><a class='small-btn' href='tambah-murid.html'>+ Daftarkan Murid Baru</a></div><span class='bf-tutor-welcome-mark'>✦</span></div><div class='bf-tutor-stat-grid'><article class='bf-tutor-stat bf-stat-mint'><span class='bf-stat-icon'>👧</span><small>Murid yang diajar</small><strong id='bfTutorStudentCount'>—</strong></article><article class='bf-tutor-stat bf-stat-lilac'><span class='bf-stat-icon'>🏫</span><small>Total kelas</small><strong id='bfTutorClassCount'>—</strong></article><article class='bf-tutor-stat bf-stat-peach'><span class='bf-stat-icon'>👦</span><small>Murid laki-laki</small><strong id='bfTutorMaleCount'>—</strong></article><article class='bf-tutor-stat bf-stat-yellow'><span class='bf-stat-icon'>👧</span><small>Murid perempuan</small><strong id='bfTutorFemaleCount'>—</strong></article></div><div class='bf-tutor-chart-grid'><article class='bf-tutor-chart-card'><h3>Komposisi Gender Murid</h3><div id='bfTutorGenderChart' class='bf-gender-chart-wrap'><div class='bf-donut'><span>—</span></div><div class='bf-chart-legend'></div></div></article><article class='bf-tutor-chart-card'><h3>Ringkasan Kelas</h3><div id='bfTutorClassChart' class='bf-class-chart'><p class='portal-muted'>Memuat data kelas...</p></div></article></div><p class='bf-tutor-dashboard-note'>Terima kasih sudah menjadi bagian dari perjalanan belajar murid bersama Bimbel Fun. 💚</p>";
+ if(window.BimbelFunRefreshBanner)window.BimbelFunRefreshBanner();
+  const data=await getTutorDirectoryData();
  if(data.error){byId("bfTutorDashboardSection").insertAdjacentHTML("beforeend","<p class='portal-error'>Gagal memuat ringkasan: "+safe(data.error)+"</p>");return;}
  const students=data.students||[],male=students.filter(s=>String(s.gender||"").toLowerCase().startsWith("laki")).length,female=students.filter(s=>String(s.gender||"").toLowerCase().startsWith("perempuan")).length,unknown=students.length-male-female;
  byId("bfTutorStudentCount").textContent=students.length;
@@ -369,7 +462,7 @@ function setupTutorWorkspace(){
  let nav=byId("bfTutorNav");
  if(!nav){
   nav=document.createElement("nav");nav.id="bfTutorNav";nav.className="bf-tutor-nav";
-  nav.innerHTML="<button data-tutor-view='dashboard' class='active'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button><button data-tutor-view='murid'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji</span></button>";
+  nav.innerHTML="<button data-tutor-view='dashboard' class='active'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button><button data-tutor-view='murid'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='documentation'><span class='bf-tutor-nav-icon'>📷</span><span>Dokumentasi</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji</span></button>";
   panel.insertBefore(nav,panel.firstChild);
  }else if(!nav.querySelector("[data-tutor-view='dashboard']")){
   nav.insertAdjacentHTML("afterbegin","<button data-tutor-view='dashboard'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button>");
@@ -405,6 +498,7 @@ function setupTutorWorkspace(){
  ensure("bfTutorVideoSection","Tugas Konten Video","video");
  ensure("bfTutorProgressSection","Catatan Perkembangan Murid","progress");
  ensure("bfTutorPayrollSection","Gaji Saya","payroll");
+  ensure("bfTutorDocumentationSection","Dokumentasi Kegiatan","documentation");
  const show=view=>{
   panel.querySelectorAll("[data-bf-section]").forEach(el=>el.style.display=el.dataset.bfSection===view?"":"none");
   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.tutorView===view));
@@ -414,6 +508,7 @@ function setupTutorWorkspace(){
   if(view==="progress")renderTutorProgressReports();
   if(view==="payroll")renderTutorPayroll();
   if(view==="bank")renderTutorBankQuestions();
+   if(view==="documentation")renderTutorDocumentation();
  };
  nav.querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.dataset.tutorView));
  show("dashboard");
@@ -478,7 +573,7 @@ async function openStudentPackageForm(cfg,row){
  const wrap=byId("recordFormWrap");editId=row?.id||null;
  const {data:tutors,error}=await db.from("tutors").select("id,full_name").order("full_name");
  if(error){alert(error.message);return;}
- wrap.innerHTML="<form id='bfPackageForm' class='admin-form'><h3>"+(row?"Ubah Paket Pertemuan":"Tambah Paket Pertemuan")+"</h3><label>Tentor<select name='tutor_id' id='bfPackageTutor' required><option value=''>Pilih Tentor</option>"+(tutors||[]).map(t=>"<option value='"+t.id+"' "+(row?.tutor_id===t.id?"selected":"")+">"+safe(t.full_name)+"</option>").join("")+"</select></label><label>Murid<select name='student_id' id='bfPackageStudent' required disabled><option value=''>Pilih Tentor dahulu</option></select></label><label>Kelas / Jadwal<select name='class_id' id='bfPackageClass' disabled><option value=''>Tidak dikaitkan ke kelas</option></select></label><p id='bfPackageGroupHint' class='portal-muted'>Pilih Tentor, Murid, dan kelas untuk menentukan aturan paket.</p><label>Mata pelajaran<select name='subject' id='bfPackageSubject' required><option value=''>Pilih mata pelajaran</option>"+["Calistung","All Mapel","English Course","Mengaji","Kreativitas"].map(v=>"<option>"+v+"</option>").join("")+"</select></label><label>Jumlah pertemuan<select name='package_meetings' required>"+[4,8,12,16].map(v=>"<option value='"+v+"' "+(Number(row?.package_meetings||4)===v?"selected":"")+">"+v+" pertemuan</option>").join("")+"</select></label><label>Harga paket (Rp)<input name='price' type='number' min='0' step='1' value='"+(row?.price??"")+"'></label><label>Tanggal pembayaran<input name='purchased_at' type='date' value='"+safe(row?.purchased_at||"")+"'></label><label>Tanggal berakhir (opsional)<input name='expires_at' type='date' value='"+safe(row?.expires_at||"")+"'></label><label>Status<select name='status'><option value='active' "+(row?.status==="active"?"selected":"")+">Aktif</option><option value='completed' "+(row?.status==="completed"?"selected":"")+">Selesai</option><option value='cancelled' "+(row?.status==="cancelled"?"selected":"")+">Dibatalkan</option></select></label><label>Catatan<textarea name='notes' rows='2'>"+safe(row?.notes||"")+"</textarea></label><div class='portal-actions'><button class='portal-btn' type='submit'>Simpan Paket</button><button class='small-btn' type='button' id='bfPackageCancel'>Batal</button></div><p id='bfPackageMessage' class='portal-muted'></p></form>";
+ wrap.innerHTML="<form id='bfPackageForm' class='admin-form'><h3>"+(row?"Ubah Paket Pertemuan":"Tambah Paket Pertemuan")+"</h3><label>Tentor<select name='tutor_id' id='bfPackageTutor' required><option value=''>Pilih Tentor</option>"+(tutors||[]).map(t=>"<option value='"+t.id+"' "+(row?.tutor_id===t.id?"selected":"")+">"+safe(t.full_name)+"</option>").join("")+"</select></label><label>Murid<select name='student_id' id='bfPackageStudent' required disabled><option value=''>Pilih Tentor dahulu</option></select></label><label>Kelas / Jadwal<select name='class_id' id='bfPackageClass' disabled><option value=''>Tidak dikaitkan ke kelas</option></select></label><p id='bfPackageGroupHint' class='portal-muted'>Pilih Tentor, Murid, dan kelas untuk menentukan aturan paket.</p><label>Mata pelajaran<select name='subject' id='bfPackageSubject' required><option value=''>Pilih mata pelajaran</option>"+["Calistung","All Mapel","English Course","Mengaji","Kreativitas","Bilingual"].map(v=>"<option>"+v+"</option>").join("")+"</select></label><label>Jumlah pertemuan<select name='package_meetings' required>"+[4,8,12,16].map(v=>"<option value='"+v+"' "+(Number(row?.package_meetings||4)===v?"selected":"")+">"+v+" pertemuan</option>").join("")+"</select></label><label>Harga paket (Rp)<input name='price' type='number' min='0' step='1' value='"+(row?.price??"")+"'></label><label>Tanggal pembayaran<input name='purchased_at' type='date' value='"+safe(row?.purchased_at||"")+"'></label><label>Tanggal berakhir (opsional)<input name='expires_at' type='date' value='"+safe(row?.expires_at||"")+"'></label><label>Status<select name='status'><option value='active' "+(row?.status==="active"?"selected":"")+">Aktif</option><option value='completed' "+(row?.status==="completed"?"selected":"")+">Selesai</option><option value='cancelled' "+(row?.status==="cancelled"?"selected":"")+">Dibatalkan</option></select></label><label>Catatan<textarea name='notes' rows='2'>"+safe(row?.notes||"")+"</textarea></label><div class='portal-actions'><button class='portal-btn' type='submit'>Simpan Paket</button><button class='small-btn' type='button' id='bfPackageCancel'>Batal</button></div><p id='bfPackageMessage' class='portal-muted'></p></form>";
  const form=byId("bfPackageForm"),tutorSel=byId("bfPackageTutor"),studentSel=byId("bfPackageStudent"),classSel=byId("bfPackageClass"),subjectSel=byId("bfPackageSubject");
  let assigned={students:[],classes:[]};
  const classForStudent=studentId=>assigned.classes.filter(c=>c.student_id===studentId||(c.class_students||[]).some(z=>z.student_id===studentId&&!["inactive","nonaktif","removed"].includes(String(z.status||"active").toLowerCase())));
@@ -540,12 +635,43 @@ openRecordForm=async function(cfg,row){
 renderAdmin=async function(){
  addAdminTabs();
  if(currentView==="attendance"){await renderAdminAttendance();}
+ else if(currentView==="student_registrations"){await renderAdminStudentRegistrations();}
+ else if(currentView==="activity_documentation"){await renderAdminDocumentation();}
  else if(currentView==="content_tasks"){await renderAdminVideoTasks();}
  else if(currentView==="progress_reports"){await renderAdminProgressReports();}
  else if(currentView==="tutor_payroll"){await renderAdminPayroll();}
  else {await baseRenderAdmin();}
+ installAdminPageSearch();
  await maybeShowBankRequestPopup();
 };
+function installAdminPageSearch(){
+ const root=byId("adminContent");
+ if(!root||!currentUser||selectedLoginRole!=="admin")return;
+ let host=byId("bfAdminPageSearchHost");
+ if(!host){
+  host=document.createElement("div");
+  host.id="bfAdminPageSearchHost";
+  host.className="bf-admin-page-search";
+  host.innerHTML="<label for='bfAdminPageSearchInput'>Cari data pada halaman ini</label><input id='bfAdminPageSearchInput' type='search' autocomplete='off' placeholder='Cari nama, kode, nomor, atau informasi...'><span id='bfAdminPageSearchCount' class='portal-muted' aria-live='polite'></span>";
+  root.insertBefore(host,root.firstChild);
+ }
+ const input=byId("bfAdminPageSearchInput"),count=byId("bfAdminPageSearchCount");
+ if(!input||input.dataset.bound==="true")return;
+ input.dataset.bound="true";
+ input.addEventListener("input",()=>{
+  const query=input.value.trim().toLocaleLowerCase("id");
+  const items=[...root.querySelectorAll("article, tbody tr, .stat-card")].filter(el=>!el.closest("#bfAdminPageSearchHost"));
+  let visible=0;
+  items.forEach(el=>{
+   const fieldValues=[...el.querySelectorAll("input,textarea,select")].map(field=>field.value||"").join(" ");
+   const searchableText=(el.textContent+" "+fieldValues).toLocaleLowerCase("id");
+   const match=!query||searchableText.includes(query);
+   el.hidden=!match;
+   if(match)visible++;
+  });
+  count.textContent=query?visible+" hasil cocok":"";
+ });
+}
 const originalInitTutorResources=initTutorResources;
 initTutorResources=function(){originalInitTutorResources();setupTutorWorkspace();};
 document.addEventListener("DOMContentLoaded",addAdminTabs);
