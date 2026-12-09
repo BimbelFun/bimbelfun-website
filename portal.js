@@ -8,7 +8,7 @@ let portalClockTimer=null;
 function updatePortalClock(){
  const now=new Date(),date=now.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),clock=now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
  const adminClock=$("adminDateTime");if(adminClock)adminClock.textContent=date+" · "+clock;
- const tutorClock=$("todayDate");if(tutorClock)tutorClock.textContent="Tanggal: "+date+" · "+clock;
+ const tutorClock=$("todayDate");if(tutorClock)tutorClock.textContent="Tanggal: "+date+" · "+clock;const tutorDashboardClock=$("bfTutorDateTime");if(tutorDashboardClock)tutorDashboardClock.textContent=date+" · "+clock;
 }
 function startPortalClock(){
  updatePortalClock();
