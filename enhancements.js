@@ -663,7 +663,9 @@ function installAdminPageSearch(){
   const items=[...root.querySelectorAll("article, tbody tr, .stat-card")].filter(el=>!el.closest("#bfAdminPageSearchHost"));
   let visible=0;
   items.forEach(el=>{
-   const match=!query||el.textContent.toLocaleLowerCase("id").includes(query);
+   const fieldValues=[...el.querySelectorAll("input,textarea,select")].map(field=>field.value||"").join(" ");
+   const searchableText=(el.textContent+" "+fieldValues).toLocaleLowerCase("id");
+   const match=!query||searchableText.includes(query);
    el.hidden=!match;
    if(match)visible++;
   });
