@@ -21,9 +21,38 @@ const baseLoadRecords=loadRecords;
 const baseOpenRecordForm=openRecordForm;
 
 function addAdminTabs(){
- const nav=byId("adminTabs"); if(!nav || nav.querySelector("[data-view='content_tasks']")) return;
- const items=[["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"]];
+ const nav=byId("adminTabs"); if(!nav || nav.querySelector("[data-view='student_registrations']")) return;
+ const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"]];
  items.forEach(([view,icon,label])=>nav.insertAdjacentHTML("beforeend","<button data-view='"+view+"'><span class='nav-icon'>"+icon+"</span><span>"+label+"</span></button>"));
+}
+async function renderAdminStudentRegistrations(){
+ const root=byId("adminContent");
+ root.innerHTML="<h2>Verifikasi Pendaftaran Murid</h2><p class='portal-muted'>Periksa dan koreksi data sebelum menyetujui pengajuan. Murid baru masuk ke database aktif setelah Admin menyetujuinya.</p><div id='bfStudentRegistrationList'>Memuat pengajuan...</div>";
+ const {data,error}=await db.from("student_registration_requests").select("id,full_name,gender,education_level,school_name,guardian_name,guardian_phone,address,source,status,admin_note,created_at,submitted_by_tutor_id,tutors(full_name)").eq("status","pending").order("created_at",{ascending:true}).limit(200);
+ const list=byId("bfStudentRegistrationList");
+ if(error){list.textContent="Gagal memuat pengajuan: "+safe(error.message);return;}
+ if(!data?.length){list.innerHTML="<p class='portal-muted'>Tidak ada pengajuan yang menunggu verifikasi.</p>";return;}
+ list.innerHTML=data.map(r=>"<article class='bf-feature-card' data-student-request='"+r.id+"'><strong>"+safe(r.full_name)+"</strong><div class='portal-muted'>Sumber: "+(r.source==="tutor"?"Tentor · "+safe(r.tutors?.full_name||"-"):"Pendaftaran online orang tua")+" · "+safe(r.created_at?.slice(0,16).replace("T"," "))+"</div><form class='admin-form' data-request-edit='"+r.id+"'><label>Nama murid<input name='full_name' maxlength='150' required value='"+safe(r.full_name)+"'></label><label>Jenis kelamin<select name='gender'><option value=''>Belum diisi</option><option value='Perempuan' "+(r.gender==="Perempuan"?"selected":"")+">Perempuan</option><option value='Laki-laki' "+(String(r.gender||"").toLowerCase().startsWith("laki")?"selected":"")+">Laki-Laki</option></select></label><label>Jenjang pendidikan<input name='education_level' value='"+safe(r.education_level||"")+"'></label><label>Sekolah<input name='school_name' value='"+safe(r.school_name||"")+"'></label><label>Nama orang tua/wali<input name='guardian_name' value='"+safe(r.guardian_name||"")+"'></label><label>Nomor WhatsApp wali<input name='guardian_phone' value='"+safe(r.guardian_phone||"")+"'></label><label>Alamat<textarea name='address' rows='2'>"+safe(r.address||"")+"</textarea></label><label>Catatan Admin<textarea name='admin_note' rows='2'>"+safe(r.admin_note||"")+"</textarea></label><button class='small-btn' type='submit'>Simpan Koreksi</button><span class='portal-muted' data-request-message></span></form><div class='portal-actions'><button class='portal-btn' type='button' data-request-approve='"+r.id+"'>Setujui & Aktifkan Murid</button><button class='small-btn danger' type='button' data-request-reject='"+r.id+"'>Tolak Pengajuan</button></div></article>").join("");
+ list.querySelectorAll("[data-request-edit]").forEach(form=>form.addEventListener("submit",async e=>{
+  e.preventDefault();const values=Object.fromEntries(new FormData(form).entries()),id=form.dataset.requestEdit;
+  const {admin_note,...studentFields}=values;
+  const {error}=await db.from("student_registration_requests").update({...studentFields,admin_note:admin_note||null}).eq("id",id).eq("status","pending");
+  const msg=form.querySelector("[data-request-message]");msg.textContent=error?"Gagal menyimpan: "+error.message:"Koreksi tersimpan.";
+ }));
+ list.querySelectorAll("[data-request-approve]").forEach(button=>button.onclick=async()=>{
+  const card=button.closest("[data-student-request]"),note=card.querySelector("[name='admin_note']").value;
+  if(!confirm("Setujui pengajuan ini dan aktifkan murid di database?"))return;
+  button.disabled=true;const {error}=await db.rpc("bimbelfun_admin_review_student_registration",{p_request_id:button.dataset.requestApprove,p_approve:true,p_admin_note:note||null});
+  if(error){alert("Gagal menyetujui: "+error.message);button.disabled=false;return;}
+  alert("Pengajuan disetujui. Murid sudah aktif.");await renderAdminStudentRegistrations();
+ });
+ list.querySelectorAll("[data-request-reject]").forEach(button=>button.onclick=async()=>{
+  const card=button.closest("[data-student-request]"),note=card.querySelector("[name='admin_note']").value;
+  if(!confirm("Tolak pengajuan murid ini?"))return;
+  button.disabled=true;const {error}=await db.rpc("bimbelfun_admin_review_student_registration",{p_request_id:button.dataset.requestReject,p_approve:false,p_admin_note:note||null});
+  if(error){alert("Gagal menolak: "+error.message);button.disabled=false;return;}
+  await renderAdminStudentRegistrations();
+ });
 }
 async function getPendingBankRequests(){
  const {data,error}=await db.from("tutor_bank_access_requests").select("id,question_id,requester_tutor_id,requested_at").eq("status","pending").order("requested_at",{ascending:true}).limit(100);
@@ -540,6 +569,7 @@ openRecordForm=async function(cfg,row){
 renderAdmin=async function(){
  addAdminTabs();
  if(currentView==="attendance"){await renderAdminAttendance();}
+ else if(currentView==="student_registrations"){await renderAdminStudentRegistrations();}
  else if(currentView==="content_tasks"){await renderAdminVideoTasks();}
  else if(currentView==="progress_reports"){await renderAdminProgressReports();}
  else if(currentView==="tutor_payroll"){await renderAdminPayroll();}
