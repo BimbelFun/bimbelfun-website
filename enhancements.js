@@ -319,7 +319,7 @@ async function renderTutorBankQuestions(){
  byId("bfBankQuestionForm").onsubmit=async e=>{
    e.preventDefault();const fd=new FormData(e.currentTarget),type=fd.get("question_type"),file=fd.get("attachment");
    const opts=type==="multiple_choice"?String(fd.get("options")||"").split("\n").map(x=>x.trim()).filter(Boolean):[];
-   const mimeByExt={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
+   const mimeByExt={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"},allowedTypes=Object.values(mimeByExt);
    const ext=file?.name?.split(".").pop().toLowerCase(),mime=allowedTypes.includes(file?.type)?file.type:mimeByExt[ext];
    if(file?.size&&(!mime||file.size>20971520)){byId("bfBankQuestionMessage").textContent="Lampiran harus PDF, DOC, DOCX, PPT, atau PPTX dan maksimal 20 MB.";return;}
    const existing=editingQuestionId?await db.from("tutor_bank_question_files").select("file_path,file_name").eq("question_id",editingQuestionId).maybeSingle():{data:null,error:null};
