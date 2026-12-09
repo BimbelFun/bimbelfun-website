@@ -52,11 +52,14 @@ Deno.serve(async req => {
   const {error:rateError}=await service.from("public_registration_rate_limits").insert({ip_hash:ipHash});
   if(rateError) return respond({error:"Pendaftaran belum dapat diproses. Coba kembali."},503,origin);
   const [active,pending]=await Promise.all([
-    service.from("students").select("id").ilike("full_name",full_name).eq("guardian_phone",guardian_phone).not("status","in",'("off","nonaktif","inactive")').limit(1),
-    service.from("student_registration_requests").select("id").ilike("full_name",full_name).eq("guardian_phone",guardian_phone).eq("status","pending").limit(1),
+    service.from("students").select("id,guardian_phone,status").ilike("full_name",full_name).limit(50),
+    service.from("student_registration_requests").select("id,guardian_phone").ilike("full_name",full_name).eq("status","pending").limit(50),
   ]);
   if(active.error||pending.error) return respond({error:"Tidak dapat memeriksa data ganda. Silakan coba kembali."},500,origin);
-  if(active.data?.length||pending.data?.length) return respond({error:"Pengajuan dengan nama murid dan nomor WhatsApp orang tua tersebut sudah ada. Hubungi Admin jika perlu memperbarui data."},409,origin);
+  const samePhone=(value: unknown)=>String(value??"").replace(/[^0-9]/g,"")===digits;
+  const duplicateActive=(active.data||[]).some(row=>samePhone(row.guardian_phone)&&!["off","nonaktif","inactive"].includes(String(row.status||"aktif").toLowerCase()));
+  const duplicatePending=(pending.data||[]).some(row=>samePhone(row.guardian_phone));
+  if(duplicateActive||duplicatePending) return respond({error:"Pengajuan dengan nama murid dan nomor WhatsApp orang tua tersebut sudah ada. Hubungi Admin jika perlu memperbarui data."},409,origin);
   const {error}=await service.from("student_registration_requests").insert({
     full_name,gender,education_level,school_name:school_name||null,guardian_name,guardian_phone,address,source:"public",status:"pending"
   });
