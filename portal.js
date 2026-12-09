@@ -174,7 +174,8 @@ async function loadAdminBannerManager(){
 async function renderAdmin(){
  const root=$("adminContent");
  if(currentView==="dashboard"){
-  root.innerHTML='<div class="admin-dashboard-heading"><div><h2>Ringkasan Data</h2><p id="adminDateTime" class="portal-muted admin-date-time"></p></div></div><div class="admin-stats" id="stats">Memuat...</div><section id="adminBannerManager" class="portal-panel report-note"></section><p class="portal-muted">Pilih menu di atas untuk mengelola data. Pastikan data awal sudah dimasukkan.</p>';
+  root.innerHTML='<div class="admin-dashboard-heading"><div><h2>Ringkasan Data</h2><p id="adminDateTime" class="portal-muted admin-date-time"></p></div></div><div id="siteBannerHost"></div><div class="admin-stats" id="stats">Memuat...</div><section id="adminBannerManager" class="portal-panel report-note"></section><p class="portal-muted">Pilih menu di atas untuk mengelola data. Pastikan data awal sudah dimasukkan.</p>';
+   if(window.BimbelFunRefreshBanner)window.BimbelFunRefreshBanner();
   const names=[["Tentor","tutors"],["Murid","students"],["Program","programs"],["Kelas","classes"],["Jadwal","schedules"],["Tutor per Murid","tutor_students"],["Presensi","attendance_records"],["Tagihan","invoices"],["Pembayaran","payments"],["Pengeluaran","expenses"]];
   const counts=await Promise.all(names.map(x=>countRows(x[1])));await loadAdminBannerManager();
   $("stats").innerHTML=names.map((x,i)=>'<div class="stat-card"><span>'+x[0]+'</span><strong>'+counts[i]+'</strong></div>').join("");
