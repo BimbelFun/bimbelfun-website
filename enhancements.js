@@ -22,7 +22,7 @@ const baseOpenRecordForm=openRecordForm;
 
 function addAdminTabs(){
  const nav=byId("adminTabs"); if(!nav || nav.querySelector("[data-view='student_registrations']")) return;
- const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"]];
+ const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["activity_documentation","📷","Dokumentasi Kegiatan"],["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"]];
  items.forEach(([view,icon,label])=>nav.insertAdjacentHTML("beforeend","<button data-view='"+view+"'><span class='nav-icon'>"+icon+"</span><span>"+label+"</span></button>"));
 }
 async function renderAdminStudentRegistrations(){
@@ -267,6 +267,43 @@ async function renderTutorProgressReports(){
  }
  await load();
 }
+async function renderTutorDocumentation(){
+ const root=byId("bfTutorDocumentationSection");if(!root)return;
+ const assigned=await getTutorDirectoryData();
+ if(assigned.error){root.textContent=assigned.error;return;}
+ root.innerHTML="<h2>Dokumentasi Kegiatan</h2><p class='portal-muted'>Unggah foto kegiatan belajar bersama murid. Foto hanya dapat dilihat oleh Tentor pemilik dan Admin.</p><form id='bfTutorDocumentationForm' class='admin-form'><label>Judul kegiatan<input name='title' maxlength='150' required placeholder='Contoh: Belajar mengenal huruf'></label><label>Murid (opsional untuk kegiatan kelompok)<select name='student_id'><option value=''>Kegiatan kelompok / umum</option>"+(assigned.students||[]).map(s=>"<option value='"+s.id+"'>"+safe(s.full_name)+"</option>").join("")+"</select></label><label>Tanggal kegiatan<input name='activity_date' type='date' value='"+new Date().toISOString().slice(0,10)+"' required></label><label>Catatan kegiatan<textarea name='description' rows='2' maxlength='1000'></textarea></label><label>Foto kegiatan (JPG, PNG, WEBP · maks. 8 MB)<input name='photo' type='file' accept='image/jpeg,image/png,image/webp' required></label><button class='portal-btn' type='submit'>Unggah Dokumentasi</button><p id='bfTutorDocumentationMessage' class='portal-muted' role='status'></p></form><h3>Arsip Dokumentasi Saya</h3><div id='bfTutorDocumentationList'>Memuat...</div>";
+ const form=byId("bfTutorDocumentationForm");
+ form.onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(form),file=fd.get("photo"),msg=byId("bfTutorDocumentationMessage");
+  if(!(file instanceof File)||!file.size){msg.textContent="Pilih foto terlebih dahulu.";return;}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8388608){msg.textContent="Format foto harus JPG, PNG, atau WEBP dan maksimal 8 MB.";return;}
+  const button=form.querySelector("button[type='submit']");button.disabled=true;msg.textContent="Mengunggah foto...";
+  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp",path=tutorRecord.id+"/"+crypto.randomUUID()+"."+ext;
+  const uploaded=await db.storage.from("tutor-activity-docs").upload(path,file,{contentType:file.type,upsert:false});
+  if(uploaded.error){msg.textContent="Gagal mengunggah foto: "+uploaded.error.message;button.disabled=false;return;}
+  const saved=await db.from("tutor_activity_documentation").insert({tutor_id:tutorRecord.id,student_id:fd.get("student_id")||null,title:fd.get("title"),description:fd.get("description")||null,activity_date:fd.get("activity_date"),file_path:path,file_name:file.name,mime_type:file.type,file_size:file.size});
+  if(saved.error){await db.storage.from("tutor-activity-docs").remove([path]);msg.textContent="Gagal menyimpan arsip: "+saved.error.message;button.disabled=false;return;}
+  form.reset();form.elements.activity_date.value=new Date().toISOString().slice(0,10);msg.textContent="Dokumentasi berhasil disimpan.";button.disabled=false;await loadOwnDocs();
+ };
+ async function loadOwnDocs(){
+  const list=byId("bfTutorDocumentationList");
+  const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,students(full_name)").eq("tutor_id",tutorRecord.id).order("activity_date",{ascending:false}).limit(100);
+  if(error){list.textContent=error.message;return;}
+  const cards=await Promise.all((data||[]).map(async d=>{const {data:signed}=await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600);return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · "+safe(d.students?.full_name||"Kegiatan kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p><div class='portal-actions'><a class='small-btn' href='"+safe(signed?.signedUrl||"#")+"' target='_blank' rel='noopener'>Lihat Foto</a><button class='small-btn danger' data-delete-own-doc='"+d.id+"'>Hapus</button></div></article>";}));
+  list.innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada dokumentasi kegiatan.</p>";
+  list.querySelectorAll("[data-delete-own-doc]").forEach(b=>b.onclick=async()=>{const doc=data.find(x=>x.id===b.dataset.deleteOwnDoc);if(!doc||!confirm("Hapus dokumentasi ini?"))return;const removed=await db.from("tutor_activity_documentation").delete().eq("id",doc.id);if(removed.error){alert(removed.error.message);return;}await db.storage.from("tutor-activity-docs").remove([doc.file_path]);await loadOwnDocs();});
+ }
+ await loadOwnDocs();
+}
+async function renderAdminDocumentation(){
+ const root=byId("adminContent");
+ root.innerHTML="<h2>Dokumentasi Kegiatan Tentor</h2><p class='portal-muted'>Arsip foto kegiatan dari seluruh Tentor. Foto hanya dapat dilihat Admin dan Tentor pemilik.</p><div id='bfAdminDocumentationList'>Memuat dokumentasi...</div>";
+ const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,tutors(full_name),students(full_name)").order("activity_date",{ascending:false}).limit(500);
+ const list=byId("bfAdminDocumentationList");
+ if(error){list.textContent=error.message;return;}
+ const cards=await Promise.all((data||[]).map(async d=>{const {data:signed}=await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600);return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · Tentor: "+safe(d.tutors?.full_name||"-")+" · Murid: "+safe(d.students?.full_name||"Kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p></article>";}));
+ list.innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada dokumentasi yang diunggah.</p>";
+}
 async function renderTutorPayroll(){
  const root=byId("bfTutorPayrollSection");
  const {data,error}=await db.from("tutor_payrolls").select("*").eq("tutor_id",tutorRecord.id).order("period_start",{ascending:false});
@@ -362,7 +399,7 @@ function tutorGenderLabel(value){
 }
 async function renderTutorDashboard(){
  const root=byId("bfTutorDashboardSection");if(!root)return;
- root.innerHTML="<div class='bf-tutor-welcome'><div><span class='bf-tutor-kicker'>BIMBEL FUN · TUTOR SPACE</span><h2>Halo, "+safe(tutorRecord?.full_name||"Tentor")+"! 👋</h2><p>Semangat mendampingi murid tumbuh dan belajar hari ini.</p><p id="bfTutorDateTime" class="bf-tutor-clock"></p></div><span class='bf-tutor-welcome-mark'>✦</span></div><div class='bf-tutor-stat-grid'><article class='bf-tutor-stat bf-stat-mint'><span class='bf-stat-icon'>👧</span><small>Murid yang diajar</small><strong id='bfTutorStudentCount'>—</strong></article><article class='bf-tutor-stat bf-stat-lilac'><span class='bf-stat-icon'>🏫</span><small>Total kelas</small><strong id='bfTutorClassCount'>—</strong></article><article class='bf-tutor-stat bf-stat-peach'><span class='bf-stat-icon'>👦</span><small>Murid laki-laki</small><strong id='bfTutorMaleCount'>—</strong></article><article class='bf-tutor-stat bf-stat-yellow'><span class='bf-stat-icon'>👧</span><small>Murid perempuan</small><strong id='bfTutorFemaleCount'>—</strong></article></div><div class='bf-tutor-chart-grid'><article class='bf-tutor-chart-card'><h3>Komposisi Gender Murid</h3><div id='bfTutorGenderChart' class='bf-gender-chart-wrap'><div class='bf-donut'><span>—</span></div><div class='bf-chart-legend'></div></div></article><article class='bf-tutor-chart-card'><h3>Ringkasan Kelas</h3><div id='bfTutorClassChart' class='bf-class-chart'><p class='portal-muted'>Memuat data kelas...</p></div></article></div><p class='bf-tutor-dashboard-note'>Terima kasih sudah menjadi bagian dari perjalanan belajar murid bersama Bimbel Fun. 💚</p>";
+ root.innerHTML="<div class='bf-tutor-welcome'><div><span class='bf-tutor-kicker'>BIMBEL FUN · TUTOR SPACE</span><h2>Halo, "+safe(tutorRecord?.full_name||"Tentor")+"! 👋</h2><p>Semangat mendampingi murid tumbuh dan belajar hari ini.</p><p id='bfTutorDateTime' class='bf-tutor-clock'></p></div><span class='bf-tutor-welcome-mark'>✦</span></div><div class='bf-tutor-stat-grid'><article class='bf-tutor-stat bf-stat-mint'><span class='bf-stat-icon'>👧</span><small>Murid yang diajar</small><strong id='bfTutorStudentCount'>—</strong></article><article class='bf-tutor-stat bf-stat-lilac'><span class='bf-stat-icon'>🏫</span><small>Total kelas</small><strong id='bfTutorClassCount'>—</strong></article><article class='bf-tutor-stat bf-stat-peach'><span class='bf-stat-icon'>👦</span><small>Murid laki-laki</small><strong id='bfTutorMaleCount'>—</strong></article><article class='bf-tutor-stat bf-stat-yellow'><span class='bf-stat-icon'>👧</span><small>Murid perempuan</small><strong id='bfTutorFemaleCount'>—</strong></article></div><div class='bf-tutor-chart-grid'><article class='bf-tutor-chart-card'><h3>Komposisi Gender Murid</h3><div id='bfTutorGenderChart' class='bf-gender-chart-wrap'><div class='bf-donut'><span>—</span></div><div class='bf-chart-legend'></div></div></article><article class='bf-tutor-chart-card'><h3>Ringkasan Kelas</h3><div id='bfTutorClassChart' class='bf-class-chart'><p class='portal-muted'>Memuat data kelas...</p></div></article></div><p class='bf-tutor-dashboard-note'>Terima kasih sudah menjadi bagian dari perjalanan belajar murid bersama Bimbel Fun. 💚</p>";
  const data=await getTutorDirectoryData();
  if(data.error){byId("bfTutorDashboardSection").insertAdjacentHTML("beforeend","<p class='portal-error'>Gagal memuat ringkasan: "+safe(data.error)+"</p>");return;}
  const students=data.students||[],male=students.filter(s=>String(s.gender||"").toLowerCase().startsWith("laki")).length,female=students.filter(s=>String(s.gender||"").toLowerCase().startsWith("perempuan")).length,unknown=students.length-male-female;
@@ -398,7 +435,7 @@ function setupTutorWorkspace(){
  let nav=byId("bfTutorNav");
  if(!nav){
   nav=document.createElement("nav");nav.id="bfTutorNav";nav.className="bf-tutor-nav";
-  nav.innerHTML="<button data-tutor-view='dashboard' class='active'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button><button data-tutor-view='murid'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji</span></button>";
+  nav.innerHTML="<button data-tutor-view='dashboard' class='active'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button><button data-tutor-view='murid'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='documentation'><span class='bf-tutor-nav-icon'>📷</span><span>Dokumentasi</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji</span></button>";
   panel.insertBefore(nav,panel.firstChild);
  }else if(!nav.querySelector("[data-tutor-view='dashboard']")){
   nav.insertAdjacentHTML("afterbegin","<button data-tutor-view='dashboard'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button>");
@@ -434,6 +471,7 @@ function setupTutorWorkspace(){
  ensure("bfTutorVideoSection","Tugas Konten Video","video");
  ensure("bfTutorProgressSection","Catatan Perkembangan Murid","progress");
  ensure("bfTutorPayrollSection","Gaji Saya","payroll");
+  ensure("bfTutorDocumentationSection","Dokumentasi Kegiatan","documentation");
  const show=view=>{
   panel.querySelectorAll("[data-bf-section]").forEach(el=>el.style.display=el.dataset.bfSection===view?"":"none");
   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.tutorView===view));
@@ -443,6 +481,7 @@ function setupTutorWorkspace(){
   if(view==="progress")renderTutorProgressReports();
   if(view==="payroll")renderTutorPayroll();
   if(view==="bank")renderTutorBankQuestions();
+   if(view==="documentation")renderTutorDocumentation();
  };
  nav.querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.dataset.tutorView));
  show("dashboard");
@@ -570,6 +609,7 @@ renderAdmin=async function(){
  addAdminTabs();
  if(currentView==="attendance"){await renderAdminAttendance();}
  else if(currentView==="student_registrations"){await renderAdminStudentRegistrations();}
+ else if(currentView==="activity_documentation"){await renderAdminDocumentation();}
  else if(currentView==="content_tasks"){await renderAdminVideoTasks();}
  else if(currentView==="progress_reports"){await renderAdminProgressReports();}
  else if(currentView==="tutor_payroll"){await renderAdminPayroll();}
