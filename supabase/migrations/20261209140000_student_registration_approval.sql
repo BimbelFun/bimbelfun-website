@@ -28,6 +28,11 @@ create index if not exists student_registration_requests_tutor_idx
 create unique index if not exists student_registration_requests_pending_duplicate_idx
   on public.student_registration_requests(lower(trim(full_name)),regexp_replace(coalesce(guardian_phone,''),'[^0-9]','','g'))
   where status='pending' and nullif(regexp_replace(coalesce(guardian_phone,''),'[^0-9]','','g'),'') is not null;
+create unique index if not exists student_registration_requests_pending_name_guardian_idx
+  on public.student_registration_requests(lower(trim(full_name)),lower(trim(coalesce(guardian_name,''))))
+  where status='pending'
+    and nullif(regexp_replace(coalesce(guardian_phone,''),'[^0-9]','','g'),'') is null
+    and nullif(trim(coalesce(guardian_name,'')),'') is not null;
 
 alter table public.student_registration_requests enable row level security;
 drop policy if exists "admin manage student registration requests" on public.student_registration_requests;
@@ -72,9 +77,12 @@ begin
   v_phone:=regexp_replace(coalesce(p_guardian_phone,''),'[^0-9]','','g');
   if exists(select 1 from public.students s
     where lower(trim(s.full_name))=lower(trim(p_full_name))
-      and regexp_replace(coalesce(s.guardian_phone,''),'[^0-9]','','g')=v_phone
-      and nullif(v_phone,'') is not null
-      and lower(coalesce(s.status,'aktif')) not in ('off','nonaktif','inactive')) then
+      and lower(coalesce(s.status,'aktif')) not in ('off','nonaktif','inactive')
+      and (
+        (nullif(v_phone,'') is not null and regexp_replace(coalesce(s.guardian_phone,''),'[^0-9]','','g')=v_phone)
+        or (nullif(v_phone,'') is null and nullif(trim(coalesce(p_guardian_name,'')),'') is not null
+          and lower(trim(coalesce(s.guardian_name,'')))=lower(trim(p_guardian_name)))
+      )) then
     raise exception 'Murid dengan nama dan nomor wali tersebut sudah terdaftar.';
   end if;
   insert into public.student_registration_requests(
@@ -114,8 +122,12 @@ begin
     if nullif(v_phone,'') is not null and exists(
       select 1 from public.students s
       where lower(trim(s.full_name))=lower(trim(v_request.full_name))
-        and regexp_replace(coalesce(s.guardian_phone,''),'[^0-9]','','g')=v_phone
         and lower(coalesce(s.status,'aktif')) not in ('off','nonaktif','inactive')
+        and (
+          (nullif(v_phone,'') is not null and regexp_replace(coalesce(s.guardian_phone,''),'[^0-9]','','g')=v_phone)
+          or (nullif(v_phone,'') is null and nullif(trim(coalesce(v_request.guardian_name,'')),'') is not null
+            and lower(trim(coalesce(s.guardian_name,'')))=lower(trim(v_request.guardian_name)))
+        )
     ) then raise exception 'Murid dengan nama dan nomor wali tersebut sudah ada di database.'; end if;
     insert into public.students(full_name,gender,education_level,school_name,guardian_name,guardian_phone,address,status)
     values(v_request.full_name,v_request.gender,v_request.education_level,v_request.school_name,v_request.guardian_name,v_request.guardian_phone,v_request.address,'aktif')
