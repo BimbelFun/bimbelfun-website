@@ -24,7 +24,7 @@ for all to authenticated using (
   exists(select 1 from public.tutors t where t.id=tutor_id and t.profile_user_id=auth.uid())
 ) with check (
   exists(select 1 from public.tutors t where t.id=tutor_id and t.profile_user_id=auth.uid())
-  and (student_id is null or public.bimbelfun_tutor_has_student(tutor_id,student_id))
+  and (student_id is null or public.bimbelfun_tutor_has_student(student_id))
 );
 grant select,insert,update,delete on public.tutor_activity_documentation to authenticated;
 
