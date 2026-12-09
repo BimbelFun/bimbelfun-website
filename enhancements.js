@@ -40,9 +40,12 @@ async function renderAdminStudentRegistrations(){
   const msg=form.querySelector("[data-request-message]");msg.textContent=error?"Gagal menyimpan: "+error.message:"Koreksi tersimpan.";
  }));
  list.querySelectorAll("[data-request-approve]").forEach(button=>button.onclick=async()=>{
-  const card=button.closest("[data-student-request]"),note=card.querySelector("[name='admin_note']").value;
-  if(!confirm("Setujui pengajuan ini dan aktifkan murid di database?"))return;
-  button.disabled=true;const {error}=await db.rpc("bimbelfun_admin_review_student_registration",{p_request_id:button.dataset.requestApprove,p_approve:true,p_admin_note:note||null});
+  const card=button.closest("[data-student-request]"),form=card.querySelector("[data-request-edit]"),values=Object.fromEntries(new FormData(form).entries()),{admin_note,...studentFields}=values;
+  if(!confirm("Simpan koreksi, setujui pengajuan, dan aktifkan murid di database?"))return;
+  button.disabled=true;
+  const saved=await db.from("student_registration_requests").update({...studentFields,admin_note:admin_note||null}).eq("id",button.dataset.requestApprove).eq("status","pending");
+  if(saved.error){alert("Gagal menyimpan koreksi: "+saved.error.message);button.disabled=false;return;}
+  const {error}=await db.rpc("bimbelfun_admin_review_student_registration",{p_request_id:button.dataset.requestApprove,p_approve:true,p_admin_note:admin_note||null});
   if(error){alert("Gagal menyetujui: "+error.message);button.disabled=false;return;}
   alert("Pengajuan disetujui. Murid sudah aktif.");await renderAdminStudentRegistrations();
  });
