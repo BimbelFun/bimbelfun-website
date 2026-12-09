@@ -640,8 +640,35 @@ renderAdmin=async function(){
  else if(currentView==="progress_reports"){await renderAdminProgressReports();}
  else if(currentView==="tutor_payroll"){await renderAdminPayroll();}
  else {await baseRenderAdmin();}
+ installAdminPageSearch();
  await maybeShowBankRequestPopup();
 };
+function installAdminPageSearch(){
+ const root=byId("adminContent");
+ if(!root||!currentUser||String(currentUser.role||"").toLowerCase()!=="admin")return;
+ let host=byId("bfAdminPageSearchHost");
+ if(!host){
+  host=document.createElement("div");
+  host.id="bfAdminPageSearchHost";
+  host.className="bf-admin-page-search";
+  host.innerHTML="<label for='bfAdminPageSearchInput'>Cari data pada halaman ini</label><input id='bfAdminPageSearchInput' type='search' autocomplete='off' placeholder='Cari nama, kode, nomor, atau informasi...'><span id='bfAdminPageSearchCount' class='portal-muted' aria-live='polite'></span>";
+  root.insertBefore(host,root.firstChild);
+ }
+ const input=byId("bfAdminPageSearchInput"),count=byId("bfAdminPageSearchCount");
+ if(!input||input.dataset.bound==="true")return;
+ input.dataset.bound="true";
+ input.addEventListener("input",()=>{
+  const query=input.value.trim().toLocaleLowerCase("id");
+  const items=[...root.querySelectorAll("article, tbody tr, .stat-card")].filter(el=>!el.closest("#bfAdminPageSearchHost"));
+  let visible=0;
+  items.forEach(el=>{
+   const match=!query||el.textContent.toLocaleLowerCase("id").includes(query);
+   el.hidden=!match;
+   if(match)visible++;
+  });
+  count.textContent=query?visible+" hasil cocok":"";
+ });
+}
 const originalInitTutorResources=initTutorResources;
 initTutorResources=function(){originalInitTutorResources();setupTutorWorkspace();};
 document.addEventListener("DOMContentLoaded",addAdminTabs);
