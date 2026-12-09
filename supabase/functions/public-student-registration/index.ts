@@ -5,6 +5,9 @@ const allowedOrigins = new Set([
   "http://localhost:3000",
   "http://127.0.0.1:5500",
 ]);
+const isAllowedOrigin = (origin: string) =>
+  allowedOrigins.has(origin) ||
+  /^https:\/\/bimbelfun-website-git-[a-z0-9-]+\.vercel\.app$/i.test(origin);
 const headers = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -27,7 +30,7 @@ async function hashIp(ip: string) {
 }
 Deno.serve(async req => {
   const origin=req.headers.get("Origin")||"";
-  if(!allowedOrigins.has(origin)) return new Response("Origin tidak diizinkan.",{status:403});
+  if(!isAllowedOrigin(origin)) return new Response("Origin tidak diizinkan.",{status:403});
   if(req.method==="OPTIONS") return new Response("ok",{headers:headers(origin)});
   if(req.method!=="POST") return respond({error:"Metode tidak diizinkan."},405,origin);
   const url=Deno.env.get("SUPABASE_URL"),secret=Deno.env.get("BIMBELFUN_SECRET_KEY");
