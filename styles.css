@@ -289,3 +289,13 @@ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-table{
 #adminPanel:not(.portal-hidden){padding-bottom:92px}
 @media(min-width:761px){.admin-quick-nav{left:auto;right:28px;transform:none;width:440px}.admin-quick-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.admin-quick-menu{padding:10px}.admin-quick-menu-grid{gap:5px}.admin-quick-menu-grid button{font-size:11px;padding:9px 7px}.admin-quick-controls button{font-size:12px;padding:10px 5px}}
+
+/* Shared important-day banner */
+.site-banner-host{max-width:1440px;margin:0 auto;padding:0 22px}
+.bf-site-banner{display:flex;align-items:center;gap:13px;margin:12px 0;padding:13px 17px;border:1px solid #d8eee2;border-radius:13px;background:#effaf3;color:#244b35}
+.bf-site-banner.bf-banner-celebration{background:#fff8e8;border-color:#f4e4b8;color:#73531c}
+.bf-site-banner.bf-banner-important{background:#fff1ef;border-color:#f2d4ce;color:#7c3026}
+.bf-site-banner-mark{font-size:24px;line-height:1}
+.bf-site-banner strong{display:block;font-size:14px}
+.bf-site-banner p{margin:3px 0 0;font-size:13px;line-height:1.45}
+@media(max-width:760px){.site-banner-host{padding:0 12px}.bf-site-banner{padding:11px 13px}.bf-site-banner p{font-size:12px}}
