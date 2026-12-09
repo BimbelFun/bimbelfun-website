@@ -4,6 +4,17 @@ const SUPABASE_ANON_KEY="sb_publishable_XNEladKm2lliq4h40XMcTQ_qsarZcTe";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY),$=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 const timeText=v=>v?new Date(v).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}):"-";
+let portalClockTimer=null;
+function updatePortalClock(){
+ const now=new Date(),date=now.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),clock=now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+ const adminClock=$("adminDateTime");if(adminClock)adminClock.textContent=date+" · "+clock;
+ const tutorClock=$("todayDate");if(tutorClock)tutorClock.textContent="Tanggal: "+date+" · "+clock;
+}
+function startPortalClock(){
+ updatePortalClock();
+ if(portalClockTimer)clearInterval(portalClockTimer);
+ portalClockTimer=setInterval(updatePortalClock,1000);
+}
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function showMessage(t,error=false){$("message").textContent=t;$("message").classList.remove("portal-hidden","portal-error");if(error)$("message").classList.add("portal-error")}
 function loginMessage(t){$("loginMessage").textContent=t}
@@ -40,8 +51,8 @@ async function loadSession(expectedRole=null){
  $("appPanel").classList.remove("portal-hidden");
  $("welcome").textContent="Halo, "+(p.full_name||session.user.email);
  $("roleLabel").textContent="Akses: "+actualRole;
- if(actualRole==="admin"){$("adminPanel").classList.remove("portal-hidden");$("tutorPanel").classList.add("portal-hidden");await renderAdmin();startRealtime("admin")}
- else if(actualRole==="tentor"){$("tutorPanel").classList.remove("portal-hidden");$("adminPanel").classList.add("portal-hidden");$("todayDate").textContent="Tanggal: "+new Date().toLocaleDateString("id-ID");await loadTutor(session.user.id);initTutorResources();startRealtime("tutor")}
+ if(actualRole==="admin"){startPortalClock();$("adminPanel").classList.remove("portal-hidden");$("tutorPanel").classList.add("portal-hidden");await renderAdmin();startRealtime("admin")}
+ else if(actualRole==="tentor"){startPortalClock();$("tutorPanel").classList.remove("portal-hidden");$("adminPanel").classList.add("portal-hidden");$("todayDate").textContent="Tanggal: "+new Date().toLocaleDateString("id-ID");await loadTutor(session.user.id);initTutorResources();startRealtime("tutor")}
  else {await db.auth.signOut();$("appPanel").classList.add("portal-hidden");$("loginPanel").classList.remove("portal-hidden");loginMessage("Peran akun belum diatur sebagai Admin atau Tentor. Hubungi Admin Bimbel Fun.")}
 }
 async function loadTutor(uid){
@@ -150,7 +161,7 @@ async function loadMonthlyReports(selectedMonth=null){
 async function renderAdmin(){
  const root=$("adminContent");
  if(currentView==="dashboard"){
-  root.innerHTML='<h2>Ringkasan Data</h2><div class="admin-stats" id="stats">Memuat...</div><p class="portal-muted">Pilih menu di atas untuk mengelola data. Pastikan data awal sudah dimasukkan.</p>';
+  root.innerHTML='<div class="admin-dashboard-heading"><div><h2>Ringkasan Data</h2><p id="adminDateTime" class="portal-muted admin-date-time"></p></div></div><div class="admin-stats" id="stats">Memuat...</div><p class="portal-muted">Pilih menu di atas untuk mengelola data. Pastikan data awal sudah dimasukkan.</p>';
   const names=[["Tentor","tutors"],["Murid","students"],["Program","programs"],["Kelas","classes"],["Jadwal","schedules"],["Tutor per Murid","tutor_students"],["Presensi","attendance_records"],["Tagihan","invoices"],["Pembayaran","payments"],["Pengeluaran","expenses"]];
   const counts=await Promise.all(names.map(x=>countRows(x[1])));
   $("stats").innerHTML=names.map((x,i)=>'<div class="stat-card"><span>'+x[0]+'</span><strong>'+counts[i]+'</strong></div>').join("");
