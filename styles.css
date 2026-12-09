@@ -325,3 +325,10 @@ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-table{
 .bf-documentation-image{display:block;width:100%;max-width:420px;max-height:300px;object-fit:cover;border-radius:12px;margin:12px 0;border:1px solid #e2e9e5}
 .bf-tutor-clock{font-size:12px!important;font-weight:700;color:#607c72!important;margin-top:7px!important}
 @media(max-width:760px){body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-nav{grid-template-columns:repeat(4,minmax(0,1fr));min-height:100px;row-gap:2px}}
+
+/* Admin per-page live search */
+.bf-admin-page-search{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 16px;padding:12px;background:#f4fbfa;border:1px solid #d9eeeb;border-radius:14px}
+.bf-admin-page-search label{font-size:.88rem;font-weight:700;color:#315b58}
+.bf-admin-page-search input{width:100%;min-width:0;padding:11px 13px;border:1px solid #c7dfdc;border-radius:10px;background:#fff;font:inherit;color:inherit}
+.bf-admin-page-search input:focus{outline:2px solid #70c9c1;outline-offset:1px}
+.bf-admin-page-search [hidden],#adminContent [hidden]{display:none!important}
