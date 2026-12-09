@@ -49,3 +49,29 @@ jobs:
           deno-version: v2.x
       - name: Check Edge Function
         run: deno check supabase/functions/public-student-registration/index.ts
+
+  sql-syntax:
+    name: Supabase migration SQL syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL parser
+        run: python -m pip install pglast
+      - name: Parse migration SQL
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          files = sorted(Path("supabase/migrations").glob("*.sql"))
+          if not files:
+              raise SystemExit("No migration SQL files found")
+          for path in files:
+              parse_sql(path.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {path}")
+          PY
