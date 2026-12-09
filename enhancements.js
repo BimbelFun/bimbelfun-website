@@ -319,8 +319,9 @@ async function renderTutorBankQuestions(){
  byId("bfBankQuestionForm").onsubmit=async e=>{
    e.preventDefault();const fd=new FormData(e.currentTarget),type=fd.get("question_type"),file=fd.get("attachment");
    const opts=type==="multiple_choice"?String(fd.get("options")||"").split("\n").map(x=>x.trim()).filter(Boolean):[];
-   const allowedTypes=["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation"];
-   if(file?.size&&(!allowedTypes.includes(file.type)||file.size>20971520)){byId("bfBankQuestionMessage").textContent="Lampiran harus PDF, DOC, DOCX, PPT, atau PPTX dan maksimal 20 MB.";return;}
+   const mimeByExt={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
+   const ext=file?.name?.split(".").pop().toLowerCase(),mime=allowedTypes.includes(file?.type)?file.type:mimeByExt[ext];
+   if(file?.size&&(!mime||file.size>20971520)){byId("bfBankQuestionMessage").textContent="Lampiran harus PDF, DOC, DOCX, PPT, atau PPTX dan maksimal 20 MB.";return;}
    const existing=editingQuestionId?await db.from("tutor_bank_question_files").select("file_path,file_name").eq("question_id",editingQuestionId).maybeSingle():{data:null,error:null};
    if(existing.error){byId("bfBankQuestionMessage").textContent="Gagal memeriksa lampiran: "+existing.error.message;return;}
    if(!String(fd.get("question_text")||"").trim()&&!file?.size&&!existing.data){byId("bfBankQuestionMessage").textContent="Isi pertanyaan atau unggah satu dokumen Bank Soal.";return;}
@@ -329,11 +330,11 @@ async function renderTutorBankQuestions(){
    if(result.error){byId("bfBankQuestionMessage").textContent="Gagal menyimpan soal: "+result.error.message;return;}
    const questionId=result.data.id;
    if(file?.size){
-    const ext=file.name.split(".").pop().toLowerCase(),path=tutorRecord.id+"/"+questionId+"/"+crypto.randomUUID()+"."+ext;
-    const uploaded=await db.storage.from("tutor-bank-files").upload(path,file,{contentType:file.type,upsert:false});
-    if(uploaded.error){byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi lampiran gagal diunggah: "+uploaded.error.message;return;}
-    const saved=await db.from("tutor_bank_question_files").upsert({question_id:questionId,owner_tutor_id:tutorRecord.id,file_path:path,file_name:file.name,mime_type:file.type,file_size:file.size},{onConflict:"question_id"});
-    if(saved.error){await db.storage.from("tutor-bank-files").remove([path]);byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi data lampiran gagal disimpan: "+saved.error.message;return;}
+    const path=tutorRecord.id+"/"+questionId+"/"+crypto.randomUUID()+"."+ext;
+    const uploaded=await db.storage.from("tutor-bank-files").upload(path,file,{contentType:mime,upsert:false});
+    if(uploaded.error){editingQuestionId=questionId;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi lampiran gagal diunggah: "+uploaded.error.message;return;}
+    const saved=await db.from("tutor_bank_question_files").upsert({question_id:questionId,owner_tutor_id:tutorRecord.id,file_path:path,file_name:file.name,mime_type:mime,file_size:file.size},{onConflict:"question_id"});
+    if(saved.error){await db.storage.from("tutor-bank-files").remove([path]);editingQuestionId=questionId;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi data lampiran gagal disimpan: "+saved.error.message;return;}
     if(existing.data?.file_path)await db.storage.from("tutor-bank-files").remove([existing.data.file_path]);
    }
    byId("bfBankQuestionMessage").textContent=editingQuestionId?"Perubahan soal berhasil disimpan.":"Soal berhasil ditambahkan ke Bank Soal Anda.";
