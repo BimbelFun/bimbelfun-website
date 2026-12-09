@@ -436,12 +436,35 @@ if(selectedLoginRole){
  $("loginForm").classList.add("portal-hidden");
  loginMessage("Jenis login tidak ditemukan. Gunakan tautan login dari halaman utama.");
 }
+let adminViewHistory=[];
+function switchAdminView(view,remember=true){
+ if(!currentUser||!view)return;
+ if(remember&&currentView!==view)adminViewHistory.push(currentView);
+ currentView=view;
+ $("adminTabs").querySelectorAll("button[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===view));
+ $("adminQuickMenu")?.classList.add("portal-hidden");
+ $("adminQuickNav")?.querySelector('[data-quick-action="menu"]')?.setAttribute("aria-expanded","false");
+ renderAdmin();
+}
 $("adminTabs").addEventListener("click",e=>{
  const b=e.target.closest("button[data-view]");
  if(!b||!currentUser)return;
- currentView=b.dataset.view;
- $("adminTabs").querySelectorAll("button[data-view]").forEach(x=>x.classList.toggle("active",x===b));
- renderAdmin();
+ switchAdminView(b.dataset.view);
+});
+$("adminQuickNav")?.addEventListener("click",e=>{
+ const viewButton=e.target.closest("[data-quick-view]");
+ if(viewButton){switchAdminView(viewButton.dataset.quickView);return;}
+ const action=e.target.closest("[data-quick-action]")?.dataset.quickAction;
+ if(!action||!currentUser)return;
+ if(action==="menu"){
+  const menu=$("adminQuickMenu"),open=menu.classList.contains("portal-hidden");
+  menu.classList.toggle("portal-hidden",!open);
+  $("adminQuickNav").querySelector('[data-quick-action="menu"]').setAttribute("aria-expanded",String(open));
+ }else if(action==="home"){switchAdminView("dashboard");}
+ else if(action==="back"){
+  const previous=adminViewHistory.pop();
+  switchAdminView(previous||"dashboard",false);
+ }
 });
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();
