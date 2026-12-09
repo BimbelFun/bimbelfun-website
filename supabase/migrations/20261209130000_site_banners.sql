@@ -16,7 +16,7 @@ alter table public.site_banners enable row level security;
 drop policy if exists "public read active site banners" on public.site_banners;
 create policy "public read active site banners" on public.site_banners
 for select to anon, authenticated
-using (is_active = true and current_date between start_date and end_date);
+using (is_active = true and (now() at time zone 'Asia/Jakarta')::date between start_date and end_date);
 
 drop policy if exists "admin manage site banners" on public.site_banners;
 create policy "admin manage site banners" on public.site_banners
