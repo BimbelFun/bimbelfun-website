@@ -560,3 +560,146 @@ body:has(.hero):not(.portal-body) .floating-wa{
 @media(prefers-reduced-motion:reduce){
   body:has(.hero):not(.portal-body) *,body:has(.hero):not(.portal-body) *::before,body:has(.hero):not(.portal-body) *::after{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* Bimbel Fun Glass Design 2026 — Portal, Admin and Tutor */
+body.portal-body{
+ --bf-portal-ink:#30315f;--bf-portal-muted:#73769a;--bf-portal-line:rgba(255,255,255,.68);
+ min-height:100vh;color:var(--bf-portal-ink);
+ background:
+  radial-gradient(ellipse at 8% 5%,rgba(224,177,255,.68),transparent 32%),
+  radial-gradient(ellipse at 94% 10%,rgba(111,220,246,.58),transparent 32%),
+  radial-gradient(ellipse at 80% 90%,rgba(255,196,231,.45),transparent 34%),
+  linear-gradient(135deg,#f6eaff 0%,#e9edff 48%,#e2faff 100%);
+ background-attachment:fixed;
+}
+.portal-body .portal-wrap{max-width:1240px;margin:30px auto;padding:0 22px}
+.portal-body .portal-head{margin-bottom:22px}
+.portal-body .portal-head>.brand,.portal-body .portal-head>a.brand{
+ padding:10px 15px;border:1px solid var(--bf-portal-line);border-radius:18px;
+ background:rgba(255,255,255,.46);backdrop-filter:blur(18px);box-shadow:0 10px 28px rgba(73,70,151,.1)
+}
+.portal-body .brand-mark{
+ background:linear-gradient(145deg,#9e7be9,#5ac9e6);border:1px solid rgba(255,255,255,.9);
+ color:#fff;box-shadow:0 7px 18px rgba(94,83,184,.24);transform:none
+}
+.portal-body .brand strong{color:#393a70}
+.portal-body .brand strong i{color:#398fc1}
+.portal-body .brand small{color:#77799d}
+.portal-body .text-link{color:#5b5ba1}
+.portal-body .portal-panel,.portal-body .admin-sidebar,.portal-body .admin-content{
+ border:1px solid var(--bf-portal-line);border-radius:23px;
+ background:rgba(255,255,255,.53);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+ box-shadow:0 16px 42px rgba(69,67,145,.11),inset 0 1px 0 rgba(255,255,255,.65);
+ color:var(--bf-portal-ink)
+}
+.portal-body .portal-panel{padding:clamp(20px,3vw,30px)}
+.portal-body h1,.portal-body h2,.portal-body h3,.portal-body h4{color:#343568}
+.portal-body .portal-muted{color:var(--bf-portal-muted)}
+.portal-body .eyebrow{color:#7062c4}
+.portal-body .portal-form{max-width:500px;gap:15px}
+.portal-body .portal-form input,
+.portal-body input:not([type=checkbox]):not([type=radio]),
+.portal-body select,.portal-body textarea{
+ width:100%;min-height:46px;padding:12px 14px;border:1px solid rgba(123,125,190,.22);
+ border-radius:13px;background:rgba(255,255,255,.76);color:#35365f;font:inherit;
+ outline:none;box-shadow:inset 0 1px 2px rgba(69,67,145,.035);transition:border-color .18s,box-shadow .18s
+}
+.portal-body input:focus,.portal-body select:focus,.portal-body textarea:focus{
+ border-color:#8e80df;box-shadow:0 0 0 4px rgba(133,117,220,.13)
+}
+.portal-body .portal-form input{max-width:100%}
+.portal-body .portal-btn,.portal-body button.portal-btn,.portal-body .small-btn{
+ border:1px solid rgba(255,255,255,.65);border-radius:13px;
+ background:linear-gradient(120deg,#7966d4,#4b9fc9);color:#fff;padding:12px 18px;
+ font-weight:800;box-shadow:0 8px 19px rgba(89,86,180,.2);transition:transform .18s,box-shadow .18s
+}
+.portal-body .portal-btn:hover,.portal-body .small-btn:hover{transform:translateY(-1px);box-shadow:0 12px 24px rgba(89,86,180,.25)}
+.portal-body .portal-btn:disabled{opacity:.48;box-shadow:none}
+.portal-body #loginPanel{
+ max-width:540px;margin:clamp(48px,10vh,110px) auto;padding:clamp(28px,5vw,46px);
+ text-align:left;position:relative;overflow:hidden
+}
+.portal-body #loginPanel:before{
+ content:"";position:absolute;width:220px;height:220px;right:-95px;top:-115px;border-radius:50%;
+ background:linear-gradient(145deg,rgba(192,155,255,.38),rgba(93,214,239,.28));pointer-events:none
+}
+.portal-body #loginPanel h1{font-size:clamp(30px,5vw,42px);letter-spacing:-.045em;margin:0 0 8px}
+.portal-body #loginPanel>p{line-height:1.7}
+.portal-body #loginForm{position:relative;margin-top:24px}
+.portal-body #loginForm button{width:100%;min-height:49px;margin-top:4px}
+.portal-body #loginMessage{min-height:20px}
+.portal-body #appPanel>.portal-panel:first-child{
+ border:1px solid var(--bf-portal-line);border-radius:22px;
+ background:linear-gradient(115deg,rgba(255,255,255,.66),rgba(222,225,255,.48),rgba(207,245,250,.55));
+ box-shadow:0 13px 34px rgba(69,67,145,.1);padding:20px 24px;margin:0 0 18px
+}
+.portal-body #welcome{margin:5px 0;font-size:clamp(27px,4vw,38px);letter-spacing:-.04em}
+.portal-body #logoutBtn{background:rgba(255,255,255,.72);color:#56538f;border:1px solid rgba(255,255,255,.9);box-shadow:none}
+.portal-body .admin-layout{grid-template-columns:248px minmax(0,1fr);gap:18px}
+.portal-body .admin-sidebar{padding:18px 13px;position:sticky;top:18px}
+.portal-body .admin-sidebar-label{color:#8885ae}
+.portal-body .admin-nav{gap:7px}
+.portal-body .admin-nav button,.portal-body .admin-sidebar-extra button{
+ color:#55577f;border-radius:13px;padding:12px 13px;transition:background .18s,color .18s,transform .18s
+}
+.portal-body .admin-nav button:hover,.portal-body .admin-sidebar-extra button:hover{
+ background:rgba(139,124,220,.12);color:#5d55ae;transform:translateX(2px)
+}
+.portal-body .admin-nav button.active{
+ color:#fff;background:linear-gradient(115deg,#7967d5,#4a9fc7);
+ box-shadow:0 8px 18px rgba(92,87,179,.22)
+}
+.portal-body .admin-sidebar-extra{border-color:rgba(126,123,185,.16)}
+.portal-body .admin-content{padding:clamp(18px,2.5vw,30px);min-width:0}
+.portal-body .admin-content h2{color:#37386d}
+.portal-body .admin-stats>*,.portal-body .admin-card,.portal-body .bf-feature-card,
+.portal-body .report-card,.portal-body .resource-card{
+ border:1px solid rgba(255,255,255,.78)!important;border-radius:17px!important;
+ background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(228,229,255,.4))!important;
+ box-shadow:0 9px 25px rgba(73,71,147,.08)!important
+}
+.portal-body .portal-table{color:#484a73;border-collapse:separate;border-spacing:0}
+.portal-body .portal-table th{color:#55538e;background:rgba(224,222,255,.48)}
+.portal-body .portal-table th:first-child{border-radius:10px 0 0 0}
+.portal-body .portal-table th:last-child{border-radius:0 10px 0 0}
+.portal-body .portal-table td,.portal-body .portal-table th{border-bottom:1px solid rgba(121,121,180,.14)}
+.portal-body .portal-status{border:1px solid rgba(255,255,255,.8);border-radius:13px;background:rgba(216,246,238,.8);color:#386d68}
+.portal-body .portal-error{background:rgba(255,232,235,.86);color:#963f5c}
+.portal-body #tutorPanel .admin-form,
+.portal-body #tutorPanel [data-bf-section],
+.portal-body #tutorPanel .bf-feature-card{
+ border-color:rgba(255,255,255,.8)
+}
+.portal-body #tutorPanel [data-bf-section]{
+ border-radius:19px;background:rgba(255,255,255,.48);backdrop-filter:blur(16px);
+ box-shadow:0 12px 30px rgba(72,70,145,.08)
+}
+.portal-body #tutorPanel .portal-actions{gap:10px}
+.portal-body #siteBannerHost .bf-site-banner{
+ border:1px solid rgba(255,255,255,.78);border-radius:17px;
+ background:rgba(255,255,255,.68);backdrop-filter:blur(18px);box-shadow:0 10px 26px rgba(73,70,147,.1)
+}
+@media(max-width:900px){
+ .portal-body .admin-layout{grid-template-columns:1fr;gap:13px}
+ .portal-body .admin-sidebar{position:static;min-height:0}
+ .portal-body .admin-content{padding:18px}
+}
+@media(max-width:600px){
+ .portal-body .portal-wrap{margin:14px auto;padding:0 12px}
+ .portal-body .portal-head{align-items:stretch;flex-direction:row;flex-wrap:wrap}
+ .portal-body .portal-head>.brand,.portal-body .portal-head>a.brand{padding:8px 11px}
+ .portal-body #loginPanel{margin:36px auto;padding:25px 20px;border-radius:21px}
+ .portal-body #appPanel>.portal-panel:first-child{padding:17px;border-radius:19px}
+ .portal-body #appPanel>.portal-panel:first-child .portal-head{flex-direction:row;align-items:center}
+ .portal-body .admin-sidebar{padding:12px;border-radius:18px}
+ .portal-body .admin-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .portal-body .admin-nav button{font-size:12px;padding:11px 9px;gap:7px}
+ .portal-body .admin-content{padding:14px;border-radius:18px}
+ .portal-body .portal-panel{padding:17px;border-radius:18px}
+ .portal-body .portal-actions .portal-btn{flex:1 1 135px}
+ .portal-body .portal-table{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .portal-body *, .portal-body *:before,.portal-body *:after{transition:none!important;animation:none!important}
+}
