@@ -22,6 +22,8 @@ const FIXED_EVENTS={
 const YEAR_EVENTS={
  2027:{
  "01-05":["Isra Mikraj Nabi Muhammad SAW","Selamat memperingati Isra Mikraj Nabi Muhammad SAW. Semoga menjadi inspirasi untuk memperkuat iman dan akhlak.","important"],
+ "02-08":["Awal Ramadan 1448 H","Selamat menjalankan ibadah puasa Ramadan bagi yang menunaikan. Semoga bulan suci membawa kebaikan dan keberkahan.","celebration"],
+ "02-24":["Nuzulul Quran","Selamat memperingati Nuzulul Quran. Semoga Al-Qur’an menjadi pedoman dalam kehidupan.","important"],
  "02-06":["Tahun Baru Imlek 2578 Kongzili","Selamat Tahun Baru Imlek bagi yang merayakan. Semoga membawa kesehatan dan kebahagiaan.","celebration"],
  "03-08":["Hari Suci Nyepi Tahun Saka 1949","Selamat Hari Suci Nyepi bagi yang merayakan. Semoga membawa kedamaian dan keharmonisan.","important"],
  "03-10":["Hari Raya Idulfitri 1448 H","Selamat Hari Raya Idulfitri 1448 H. Mohon maaf lahir dan batin.","celebration"],
