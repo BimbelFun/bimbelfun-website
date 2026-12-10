@@ -44,7 +44,7 @@ function jakartaDate(){
 }
 function render(host,banner){
  const icon=banner.type==="celebration"?"✦":banner.type==="important"?"!":"✧";
- host.innerHTML="<aside class='bf-site-banner bf-banner-"+escapeHtml(banner.type)+"' role='status'><span class='bf-site-banner-mark' aria-hidden='true'>"+icon+"</span><div><strong>"+escapeHtml(banner.title)+"</strong><p>"+escapeHtml(banner.message).replace(/\\n/g,"<br>")+"</p><small class='bf-site-banner-brand'>MAKE LEARNING FUN · BIMBEL FUN</small></div></aside>";
+ host.innerHTML="<aside class='bf-site-banner bf-banner-"+escapeHtml(banner.type)+"' role='status'><span class='bf-site-banner-mark' aria-hidden='true'>"+icon+"</span><div><strong>"+escapeHtml(banner.title)+"</strong><p>"+escapeHtml(banner.message).replace(/\n/g,"<br>")+"</p><small class='bf-site-banner-brand'>MAKE LEARNING FUN · BIMBEL FUN</small></div></aside>";
 }
 async function loadBanner(){
  const host=document.getElementById("siteBannerHost");if(!host||!window.supabase)return;
