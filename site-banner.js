@@ -54,7 +54,14 @@ async function loadBanner(){
  if(!settings.error&&settings.data)calendarEnabled=settings.data.national_calendar_enabled!==false;
  const holiday=calendarEnabled?((YEAR_EVENTS[today.year]||{})[today.key]||FIXED_EVENTS[today.key]):null;
  if(holiday){render(host,{title:holiday[0],message:holiday[1],type:holiday[2]});return;}
- const {data,error}=await client.from("site_banners").select("title,message,banner_type,audience,start_at,end_at").eq("is_active",true).order("created_at",{ascending:false}).limit(1);
+ const {data:{session}}=await client.auth.getSession();
+ let audienceTargets=["public","all"];
+ if(session?.user){
+  const {data:profile}=await client.from("profiles").select("role").eq("user_id",session.user.id).maybeSingle();
+  const role=String(profile?.role||"").toLowerCase();
+  audienceTargets=role==="admin"?["all"]:role==="tentor"?["tutor","all"]:["public","all"];
+ }
+ const {data,error}=await client.from("site_banners").select("title,message,banner_type,audience,start_at,end_at").eq("is_active",true).in("audience",audienceTargets).order("created_at",{ascending:false}).limit(1);
  if(error||!data?.length){host.innerHTML="";return;}
  render(host,{title:data[0].title,message:data[0].message,type:data[0].banner_type});
 }
