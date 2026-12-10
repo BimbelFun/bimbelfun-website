@@ -30,7 +30,7 @@ const YEAR_EVENTS={
  "03-28":["Hari Paskah","Selamat merayakan Paskah bagi yang merayakan. Semoga damai dan harapan selalu menyertai.","celebration"],
  "05-06":["Kenaikan Yesus Kristus","Selamat memperingati Kenaikan Yesus Kristus bagi yang merayakan.","important"],
  "05-17":["Hari Raya Iduladha 1448 H","Selamat Hari Raya Iduladha 1448 H. Semoga nilai keikhlasan dan kepedulian selalu menyertai.","celebration"],
- "05-20":["Hari Raya Waisak 2571 BE","Selamat Hari Raya Waisak bagi yang merayakan. Semoga kedamaian dan kebijaksanaan menyertai.","celebration"],
+ "05-20":["Hari Raya Waisak & Hari Kebangkitan Nasional","Selamat Hari Raya Waisak bagi yang merayakan. Mari juga memperingati Kebangkitan Nasional dengan semangat persatuan dan kemajuan.","celebration"],
  "06-06":["Tahun Baru Islam 1 Muharam 1449 H","Selamat Tahun Baru Islam 1449 H. Semoga menjadi awal yang penuh kebaikan.","celebration"],
  "08-15":["Maulid Nabi Muhammad SAW","Selamat memperingati Maulid Nabi Muhammad SAW. Semoga kita meneladani akhlak mulia beliau.","important"],
  "12-26":["Isra Mikraj Nabi Muhammad SAW 1449 H","Selamat memperingati Isra Mikraj Nabi Muhammad SAW.","important"]
