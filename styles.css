@@ -356,3 +356,207 @@ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-table{
  .bf-smart-banner-preview p{font-size:12px}
  .bf-smart-banner-actions>*{flex:1 1 100%;justify-content:center}
 }
+
+
+/* Bimbel Fun Glass Design 2026 — Public landing page */
+body:has(.hero):not(.portal-body){
+  --bf-glass-ink:#20234f;
+  --bf-glass-muted:#62658a;
+  --bf-glass-line:rgba(255,255,255,.52);
+  --bf-glass-shadow:0 18px 48px rgba(65,57,145,.12);
+  color:var(--bf-glass-ink);
+  background:
+    radial-gradient(ellipse at 8% 8%,rgba(228,163,255,.62),transparent 34%),
+    radial-gradient(ellipse at 92% 17%,rgba(92,220,255,.52),transparent 34%),
+    radial-gradient(ellipse at 80% 78%,rgba(255,190,231,.42),transparent 30%),
+    linear-gradient(135deg,#f7eaff 0%,#e8edff 46%,#e1faff 100%);
+  background-attachment:fixed;
+}
+body:has(.hero):not(.portal-body) .top-strip{
+  background:linear-gradient(100deg,#5f52bd,#657bd8 52%,#299dc4);
+  color:#fff;padding:10px 16px;font-weight:600;letter-spacing:.035em
+}
+body:has(.hero):not(.portal-body) .site-header{
+  margin:14px auto 0;width:calc(100% - 44px);max-width:1500px;height:auto;min-height:76px;
+  padding:13px 24px;border:1px solid var(--bf-glass-line);border-radius:22px;
+  background:rgba(255,255,255,.48);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  box-shadow:var(--bf-glass-shadow)
+}
+body:has(.hero):not(.portal-body) .brand-mark{
+  background:linear-gradient(145deg,#9d7cf3,#59c9e9);border:1px solid rgba(255,255,255,.8);
+  box-shadow:0 7px 18px rgba(101,91,194,.25);transform:none;color:#fff
+}
+body:has(.hero):not(.portal-body) .brand strong{color:#35366f}
+body:has(.hero):not(.portal-body) .brand strong i{color:#318fc2}
+body:has(.hero):not(.portal-body) .brand small{color:#72739a}
+body:has(.hero):not(.portal-body) nav{gap:clamp(10px,1.5vw,22px);color:#454779}
+body:has(.hero):not(.portal-body) nav>a:not(.nav-cta):hover{color:#278fbd}
+body:has(.hero):not(.portal-body) .lang-toggle{
+  background:rgba(255,255,255,.48);border:1px solid var(--bf-glass-line);color:#454779
+}
+body:has(.hero):not(.portal-body) .nav-cta{
+  color:#fff;background:linear-gradient(120deg,#8068d9,#4a9ed0);border:1px solid rgba(255,255,255,.48);
+  border-radius:13px;box-shadow:0 7px 18px rgba(87,93,185,.2);padding:11px 14px
+}
+body:has(.hero):not(.portal-body) .site-banner-host{max-width:1500px}
+body:has(.hero):not(.portal-body) .bf-site-banner{
+  border:1px solid rgba(255,255,255,.7);border-radius:18px;
+  background:rgba(255,255,255,.65);backdrop-filter:blur(18px);box-shadow:0 10px 28px rgba(72,74,155,.1)
+}
+body:has(.hero):not(.portal-body) .hero{
+  max-width:1500px;margin:0 auto;padding:clamp(58px,7vw,104px) 7% 76px;min-height:610px
+}
+body:has(.hero):not(.portal-body) .hero .eyebrow{color:#655bb3}
+body:has(.hero):not(.portal-body) .hero h1{color:#303263;font-size:clamp(54px,7.2vw,92px)}
+body:has(.hero):not(.portal-body) .hero h1 em,
+body:has(.hero):not(.portal-body) .section-heading h2 em{color:#6d65d5}
+body:has(.hero):not(.portal-body) .hero-copy>p{color:#66688d}
+body:has(.hero):not(.portal-body) .button-dark{
+  color:#fff;background:linear-gradient(115deg,#7562d2,#469fce);border:1px solid rgba(255,255,255,.65);
+  border-radius:14px;box-shadow:0 10px 24px rgba(91,91,190,.25)
+}
+body:has(.hero):not(.portal-body) .text-link{color:#565a9b}
+body:has(.hero):not(.portal-body) .note-icon{background:rgba(255,255,255,.7);color:#665cc1}
+body:has(.hero):not(.portal-body) .hero-art{
+  border:1px solid rgba(255,255,255,.62);border-radius:38px;
+  background:linear-gradient(145deg,rgba(255,255,255,.52),rgba(255,255,255,.16));
+  box-shadow:0 24px 65px rgba(80,76,164,.14),inset 0 1px 0 rgba(255,255,255,.75);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)
+}
+body:has(.hero):not(.portal-body) .sunburst{
+  background:linear-gradient(140deg,#d5a8f5,#83d8ef);filter:blur(1px);opacity:.92
+}
+body:has(.hero):not(.portal-body) .book{border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 35px rgba(56,59,130,.2)}
+body:has(.hero):not(.portal-body) .book-back{background:linear-gradient(145deg,#f7b9e5,#9e91ec)}
+body:has(.hero):not(.portal-body) .book-front{background:linear-gradient(145deg,#75d8e8,#7777dc);color:#fff}
+body:has(.hero):not(.portal-body) .book-lines{background:rgba(255,255,255,.82);box-shadow:0 14px 0 rgba(255,255,255,.82),0 28px 0 rgba(255,255,255,.82)}
+body:has(.hero):not(.portal-body) .pencil{color:#eaa9ed;text-shadow:none}
+body:has(.hero):not(.portal-body) .bubble{
+  color:#4e4c91;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.72);
+  box-shadow:0 12px 28px rgba(65,57,145,.16);backdrop-filter:blur(12px)
+}
+body:has(.hero):not(.portal-body) .art-caption{color:#66669a}
+body:has(.hero):not(.portal-body) .levels{
+  max-width:1440px;margin:0 auto 26px;padding:19px 5%;border:1px solid rgba(255,255,255,.75);
+  border-radius:22px;background:rgba(255,255,255,.48);color:#53558c;
+  box-shadow:var(--bf-glass-shadow);backdrop-filter:blur(18px)
+}
+body:has(.hero):not(.portal-body) .levels div{
+  padding:9px 15px;border:1px solid rgba(255,255,255,.7);border-radius:14px;
+  background:rgba(255,255,255,.38)
+}
+body:has(.hero):not(.portal-body) .section{max-width:1500px;margin:0 auto;padding:clamp(58px,7vw,92px) 7%}
+body:has(.hero):not(.portal-body) .section-heading h2,
+body:has(.hero):not(.portal-body) .about-band h2,
+body:has(.hero):not(.portal-body) .contact-section h2{color:#343568}
+body:has(.hero):not(.portal-body) .section-heading>p{color:#6d6e91}
+body:has(.hero):not(.portal-body) .public-stats{
+  margin-top:18px;border:1px solid rgba(255,255,255,.65);border-radius:30px;
+  background:rgba(255,255,255,.35);backdrop-filter:blur(20px)
+}
+body:has(.hero):not(.portal-body) .public-stat{
+  border:1px solid rgba(255,255,255,.8);border-radius:20px;
+  background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(220,226,255,.42));
+  box-shadow:0 12px 30px rgba(75,76,157,.1);color:#45477e
+}
+body:has(.hero):not(.portal-body) .public-stat strong{color:#6259c3}
+body:has(.hero):not(.portal-body) .tutor-window-launch,
+body:has(.hero):not(.portal-body) .tutor-window{
+  border:1px solid rgba(255,255,255,.78);border-radius:22px;background:rgba(255,255,255,.56);
+  box-shadow:0 14px 38px rgba(69,66,147,.12);backdrop-filter:blur(18px)
+}
+body:has(.hero):not(.portal-body) .program-grid{gap:20px}
+body:has(.hero):not(.portal-body) .program-card{
+  min-height:270px;border:1px solid rgba(255,255,255,.88);border-radius:22px;
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.32));
+  box-shadow:0 13px 34px rgba(72,73,150,.1);backdrop-filter:blur(18px);
+  transition:transform .22s ease,box-shadow .22s ease
+}
+body:has(.hero):not(.portal-body) .program-card:hover{
+  transform:translateY(-6px);box-shadow:0 20px 42px rgba(72,73,150,.17)
+}
+body:has(.hero):not(.portal-body) .program-card h3{color:#3c3d78}
+body:has(.hero):not(.portal-body) .program-card p{color:#6c6d90}
+body:has(.hero):not(.portal-body) .program-card a{color:#6259bd}
+body:has(.hero):not(.portal-body) .program-icon{
+  background:linear-gradient(140deg,rgba(220,190,255,.8),rgba(158,224,245,.78));
+  border:1px solid rgba(255,255,255,.85);border-radius:16px
+}
+body:has(.hero):not(.portal-body) .peach,
+body:has(.hero):not(.portal-body) .blue,
+body:has(.hero):not(.portal-body) .lilac,
+body:has(.hero):not(.portal-body) .mint,
+body:has(.hero):not(.portal-body) .yellow,
+body:has(.hero):not(.portal-body) .lavender,
+body:has(.hero):not(.portal-body) .coral{background:linear-gradient(145deg,rgba(255,255,255,.75),rgba(223,222,255,.36))}
+body:has(.hero):not(.portal-body) .about-band{
+  max-width:1500px;margin:28px auto;border:1px solid rgba(255,255,255,.6);border-radius:30px;
+  color:#fff;background:linear-gradient(120deg,rgba(100,82,181,.92),rgba(67,137,190,.9),rgba(147,106,194,.9));
+  box-shadow:0 20px 55px rgba(73,68,157,.2)
+}
+body:has(.hero):not(.portal-body) .about-band h2{color:#fff}
+body:has(.hero):not(.portal-body) .about-band h2 em{color:#a8edfa}
+body:has(.hero):not(.portal-body) .about-band p{color:rgba(255,255,255,.82)}
+body:has(.hero):not(.portal-body) .about-sticker{
+  background:linear-gradient(145deg,#e5c1ff,#9ce4f0);border:1px solid rgba(255,255,255,.9);
+  color:#4e478b;box-shadow:0 12px 28px rgba(35,39,105,.22)
+}
+body:has(.hero):not(.portal-body) .about-sticker b{color:#398eb3}
+body:has(.hero):not(.portal-body) .benefits span{
+  border:1px solid rgba(255,255,255,.35);border-radius:99px;padding:9px 13px;background:rgba(255,255,255,.12)
+}
+body:has(.hero):not(.portal-body) .contact-section{
+  max-width:1500px;margin:0 auto;gap:24px
+}
+body:has(.hero):not(.portal-body) .contact-copy,
+body:has(.hero):not(.portal-body) .location-card{
+  border:1px solid rgba(255,255,255,.75);border-radius:25px;
+  background:rgba(255,255,255,.48);box-shadow:var(--bf-glass-shadow);
+  backdrop-filter:blur(18px);padding:clamp(24px,4vw,42px)
+}
+body:has(.hero):not(.portal-body) .contact-copy p,
+body:has(.hero):not(.portal-body) .location-card p{color:#6b6d91;line-height:1.8}
+body:has(.hero):not(.portal-body) .location-card h3{color:#45467f}
+body:has(.hero):not(.portal-body) .location-card>a{color:#5d57b8;font-weight:800}
+body:has(.hero):not(.portal-body) footer{
+  margin-top:30px;padding:28px 7%;border-top:1px solid rgba(255,255,255,.65);
+  background:rgba(255,255,255,.42);color:#65678d;backdrop-filter:blur(18px)
+}
+body:has(.hero):not(.portal-body) footer .brand strong{color:#45467f}
+body:has(.hero):not(.portal-body) footer .brand small{color:#77799c}
+body:has(.hero):not(.portal-body) footer>a:last-child{color:#5e58b8;font-weight:800}
+body:has(.hero):not(.portal-body) .floating-wa{
+  background:linear-gradient(145deg,#7b69d8,#40a9c8);border:1px solid rgba(255,255,255,.75);
+  box-shadow:0 10px 25px rgba(72,83,172,.28)
+}
+@media(max-width:850px){
+  body:has(.hero):not(.portal-body) .site-header{width:calc(100% - 24px);padding:12px 16px;border-radius:18px}
+  body:has(.hero):not(.portal-body) nav{background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.8);border-radius:18px;padding:16px;box-shadow:0 15px 35px rgba(67,65,140,.16);backdrop-filter:blur(20px)}
+  body:has(.hero):not(.portal-body) .menu-toggle{color:#4f4c91}
+  body:has(.hero):not(.portal-body) .hero{padding:52px 6% 58px;min-height:0}
+  body:has(.hero):not(.portal-body) .hero-art{min-height:340px}
+  body:has(.hero):not(.portal-body) .section{padding:58px 6%}
+  body:has(.hero):not(.portal-body) .about-band{margin:14px 12px;border-radius:24px}
+}
+@media(max-width:600px){
+  body:has(.hero):not(.portal-body) .site-header{min-height:66px}
+  body:has(.hero):not(.portal-body) .hero{gap:26px;padding-top:42px}
+  body:has(.hero):not(.portal-body) .hero h1{font-size:clamp(48px,13vw,68px)}
+  body:has(.hero):not(.portal-body) .hero-art{height:300px;min-height:300px;border-radius:25px}
+  body:has(.hero):not(.portal-body) .sunburst{width:230px;height:230px}
+  body:has(.hero):not(.portal-body) .book{width:165px;height:190px}
+  body:has(.hero):not(.portal-body) .book-front span{font-size:43px}
+  body:has(.hero):not(.portal-body) .pencil{font-size:65px}
+  body:has(.hero):not(.portal-body) .bubble{height:72px;width:72px;font-size:12px}
+  body:has(.hero):not(.portal-body) .levels{margin:0 12px 18px;border-radius:18px;gap:8px}
+  body:has(.hero):not(.portal-body) .levels div{padding:7px 9px;font-size:10px}
+  body:has(.hero):not(.portal-body) .section-heading{align-items:flex-start;flex-direction:column;gap:12px}
+  body:has(.hero):not(.portal-body) .public-stats{border-radius:22px}
+  body:has(.hero):not(.portal-body) .about-band{grid-template-columns:1fr;padding:35px 25px;gap:24px}
+  body:has(.hero):not(.portal-body) .about-sticker{height:135px;width:135px;font-size:17px}
+  body:has(.hero):not(.portal-body) .contact-section{padding-top:38px;padding-bottom:48px}
+  body:has(.hero):not(.portal-body) footer{flex-direction:column;align-items:flex-start;gap:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  body:has(.hero):not(.portal-body) *,body:has(.hero):not(.portal-body) *::before,body:has(.hero):not(.portal-body) *::after{scroll-behavior:auto!important;transition:none!important}
+}
