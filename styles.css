@@ -332,3 +332,27 @@ body:has(#tutorPanel:not(.portal-hidden)) #tutorPanel .portal-table{
 .bf-admin-page-search input{width:100%;min-width:0;padding:11px 13px;border:1px solid #c7dfdc;border-radius:10px;background:#fff;font:inherit;color:inherit}
 .bf-admin-page-search input:focus{outline:2px solid #70c9c1;outline-offset:1px}
 .bf-admin-page-search [hidden],#adminContent [hidden]{display:none!important}
+
+
+/* Smart announcement banner composer and generated banner preview */
+.bf-smart-banner-form{gap:13px}
+.bf-smart-banner-form input,.bf-smart-banner-form textarea,.bf-smart-banner-form select{max-width:100%}
+.bf-smart-banner-preview-wrap{display:grid;gap:8px;margin:4px 0}
+.bf-smart-banner-preview-label{font-size:12px;font-weight:800;color:#50675b}
+.bf-smart-banner-preview{display:flex;align-items:center;gap:14px;min-height:112px;padding:18px 20px;border:1px solid #d8eee2;border-radius:17px;background:linear-gradient(125deg,#effaf3,#e4f3ed);color:#244b35;box-shadow:0 7px 20px rgba(29,75,52,.07)}
+.bf-smart-banner-preview.bf-banner-celebration{background:linear-gradient(125deg,#fff8e8,#fcebd5);border-color:#f4e4b8;color:#73531c}
+.bf-smart-banner-preview.bf-banner-important{background:linear-gradient(125deg,#fff1ef,#fbe3df);border-color:#f2d4ce;color:#7c3026}
+.bf-smart-banner-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.72);font-size:25px;font-weight:800}
+.bf-smart-banner-preview strong{display:block;font-family:'Space Grotesk',sans-serif;font-size:clamp(16px,2.5vw,21px);line-height:1.25}
+.bf-smart-banner-preview p{margin:6px 0 8px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.bf-smart-banner-preview small,.bf-site-banner-brand{display:block;font-size:9px;font-weight:800;letter-spacing:1.2px;opacity:.68}
+.bf-smart-banner-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.bf-smart-banner-form .admin-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bf-site-banner-brand{margin-top:7px}
+@media(max-width:560px){
+ .bf-smart-banner-form .admin-form{grid-template-columns:1fr}
+ .bf-smart-banner-preview{padding:14px;gap:10px}
+ .bf-smart-banner-icon{flex-basis:36px;width:36px;height:36px}
+ .bf-smart-banner-preview p{font-size:12px}
+ .bf-smart-banner-actions>*{flex:1 1 100%;justify-content:center}
+}
