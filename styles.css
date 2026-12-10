@@ -714,3 +714,46 @@ body.portal-body{
   box-shadow: none;
   transform: none;
 }
+
+
+/* Keep Tutor dashboard welcome content in a clear vertical flow on mobile and desktop. */
+body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome>div:first-child{
+ display:flex;
+ flex:1 1 auto;
+ flex-direction:column;
+ align-items:flex-start;
+ min-width:0;
+}
+body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome .bf-tutor-clock{
+ display:block;
+ width:100%;
+ line-height:1.55;
+ margin:10px 0 14px!important;
+ overflow-wrap:anywhere;
+}
+body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome a.small-btn{
+ position:relative;
+ z-index:1;
+ display:inline-flex;
+ align-items:center;
+ align-self:flex-start;
+ width:auto;
+ max-width:100%;
+ margin-top:8px;
+ white-space:normal;
+}
+@media(max-width:520px){
+ body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome{
+  align-items:flex-start;
+  gap:10px;
+ }
+ body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome>div:first-child{
+  width:100%;
+ }
+ body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome .bf-tutor-clock{
+  margin-bottom:12px!important;
+ }
+ body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome a.small-btn{
+  align-self:flex-start;
+ }
+}
