@@ -703,3 +703,14 @@ body.portal-body{
 @media(prefers-reduced-motion:reduce){
  .portal-body *, .portal-body *:before,.portal-body *:after{transition:none!important;animation:none!important}
 }
+
+
+/* Keep the original Bimbel Fun logo visible above Glass Design backgrounds. */
+.brand-mark.brand-logo,
+.portal-body .brand-mark.brand-logo {
+  background: transparent url("/assets/bimbelfun-logo.png") center / contain no-repeat !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
