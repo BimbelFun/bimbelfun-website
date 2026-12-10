@@ -61,7 +61,7 @@ async function loadBanner(){
   const role=String(profile?.role||"").toLowerCase();
   audienceTargets=role==="admin"?["all"]:role==="tentor"?["tutor","all"]:["public","all"];
  }
- const {data,error}=await client.from("site_banners").select("title,message,banner_type,audience,start_at,end_at").eq("is_active",true).in("audience",audienceTargets).order("created_at",{ascending:false}).limit(1);
+ const {data,error}=await client.from("site_banners").select("title,message,banner_type,audience,start_at,end_at").eq("is_active",true).in("audience",audienceTargets).lte("start_at",new Date().toISOString()).gte("end_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(1);
  if(error||!data?.length){host.innerHTML="";return;}
  render(host,{title:data[0].title,message:data[0].message,type:data[0].banner_type});
 }
