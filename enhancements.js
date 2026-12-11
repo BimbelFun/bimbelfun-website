@@ -21,9 +21,9 @@ const baseLoadRecords=loadRecords;
 const baseOpenRecordForm=openRecordForm;
 
 function addAdminTabs(){
- const nav=byId("adminTabs"); if(!nav || nav.querySelector("[data-view='student_registrations']")) return;
- const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["activity_documentation","📷","Dokumentasi Kegiatan"],["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"]];
- items.forEach(([view,icon,label])=>nav.insertAdjacentHTML("beforeend","<button data-view='"+view+"'><span class='nav-icon'>"+icon+"</span><span>"+label+"</span></button>"));
+ const nav=byId("adminTabs"); if(!nav) return;
+ const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["tutor_tasks","📂","Tugas Tentor"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"],["accounts","🔐","Akun & Login"]];
+ items.forEach(([view,icon,label])=>{if(!nav.querySelector("[data-view='"+view+"']"))nav.insertAdjacentHTML("beforeend","<button data-view='"+view+"'><span class='nav-icon'>"+icon+"</span><span>"+label+"</span></button>");});
 }
 async function renderAdminStudentRegistrations(){
  const root=byId("adminContent");
@@ -96,6 +96,43 @@ function showBankRequestDialog(rows){
   const {error}=await db.rpc("bimbelfun_admin_review_bank_access_request",{p_request_id:id,p_approve:approve,p_admin_note:note});
   if(error){alert("Gagal memproses permintaan: "+error.message);b.disabled=false;return;}
   byId("bfBankRequestDialog")?.remove();popupBusy=false;await renderAdmin();
+ });
+}
+async function renderAdminAccounts(){
+ const root=byId("adminContent");
+ root.innerHTML="<h2>Akun & Login Tentor</h2><p class='portal-muted'>Lihat username dan email login Tentor. Kata sandi asli tidak dapat ditampilkan; gunakan tautan reset jika Tentor lupa kata sandi.</p><div id='bfAccountList'>Memuat akun...</div><div id='bfAccountResetResult' class='bf-feature-card portal-hidden' aria-live='polite'></div>";
+ const list=byId("bfAccountList");
+ const {data,error}=await db.functions.invoke("admin-user-management",{body:{action:"list"}});
+ if(error||data?.error){list.innerHTML="<p class='portal-error'>Gagal memuat akun: "+safe(data?.error||error?.message||"Layanan belum tersedia.")+"</p>";return;}
+ const users=data?.users||[];
+ if(!users.length){list.innerHTML="<p class='portal-muted'>Belum ada akun Tentor.</p>";return;}
+ list.innerHTML=users.map(u=>"<article class='bf-feature-card' data-account-user='"+safe(u.user_id)+"'><strong>"+safe(u.full_name||"Tentor")+"</strong><div>Username: <b>"+safe(u.username||"-")+"</b></div><div>Email: "+safe(u.email||"-")+"</div><div>Status: "+(u.email_confirmed_at?"Email terverifikasi":"Menunggu verifikasi")+"</div><div class='portal-muted'>Login terakhir: "+safe(u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString("id-ID"):"Belum pernah login")+"</div><div class='portal-actions'><button type='button' class='small-btn' data-reset-account='"+safe(u.user_id)+"'>Buat tautan reset kata sandi</button></div></article>").join("");
+ list.querySelectorAll("[data-reset-account]").forEach(button=>button.onclick=async()=>{
+  const user=users.find(x=>x.user_id===button.dataset.resetAccount);
+  if(!user||!confirm("Buat tautan reset kata sandi untuk "+(user.full_name||user.email)+"?"))return;
+  button.disabled=true;button.textContent="Membuat tautan...";
+  const result=await db.functions.invoke("admin-user-management",{body:{action:"reset_password",user_id:user.user_id}});
+  button.disabled=false;button.textContent="Buat tautan reset kata sandi";
+  const output=byId("bfAccountResetResult");output.classList.remove("portal-hidden");
+  if(result.error||result.data?.error){output.innerHTML="<strong>Gagal membuat tautan reset</strong><p>"+safe(result.data?.error||result.error?.message||"Terjadi kesalahan.")+"</p>";return;}
+  const temporaryPassword=String(result.data?.temporary_password||"");
+  if(!temporaryPassword){output.innerHTML="<strong>Kata sandi sementara tidak tersedia.</strong>";return;}
+  output.innerHTML="<strong>Kata sandi sementara untuk "+safe(user.full_name||user.email)+"</strong><p>Kirim kata sandi ini secara pribadi kepada Tentor. Kata sandi ini menggantikan kata sandi lama dan hanya ditampilkan pada proses reset ini.</p><input id='bfAccountTemporaryPassword' type='text' readonly value='"+safe(temporaryPassword)+"' autocomplete='off'><button type='button' class='small-btn' id='bfCopyAccountTemporaryPassword'>Salin kata sandi</button>";
+  byId("bfCopyAccountTemporaryPassword").onclick=async()=>{try{await navigator.clipboard.writeText(temporaryPassword);byId("bfCopyAccountTemporaryPassword").textContent="Tersalin";}catch{byId("bfAccountTemporaryPassword").focus();byId("bfAccountTemporaryPassword").select();}};
+  output.scrollIntoView({behavior:"smooth",block:"nearest"});
+ });
+}
+let adminTutorTaskSection="documentation";
+async function renderAdminTutorTasks(){
+ await (adminTutorTaskSection==="documentation"?renderAdminDocumentation():renderAdminVideoTasks());
+ const root=byId("adminContent");
+ const bar=document.createElement("div");
+ bar.className="portal-actions";
+ bar.innerHTML="<button type='button' class='small-btn "+(adminTutorTaskSection==="documentation"?"active":"")+"' data-admin-task-section='documentation'>Dokumentasi Kegiatan</button><button type='button' class='small-btn "+(adminTutorTaskSection==="content"?"active":"")+"' data-admin-task-section='content'>Tugas Konten</button>";
+ root.insertBefore(bar,root.firstChild);
+ bar.querySelectorAll("[data-admin-task-section]").forEach(button=>button.onclick=async()=>{
+  adminTutorTaskSection=button.dataset.adminTaskSection;
+  await renderAdminTutorTasks();
  });
 }
 async function renderAdminVideoTasks(){
@@ -462,7 +499,7 @@ function setupTutorWorkspace(){
  let nav=byId("bfTutorNav");
  if(!nav){
   nav=document.createElement("nav");nav.id="bfTutorNav";nav.className="bf-tutor-nav";
-  nav.innerHTML="<button data-tutor-view='dashboard' class='active'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button><button data-tutor-view='murid'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='video'><span class='bf-tutor-nav-icon'>🎬</span><span>Video</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='documentation'><span class='bf-tutor-nav-icon'>📷</span><span>Dokumentasi</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji</span></button>";
+  nav.innerHTML="<button data-tutor-view='dashboard' class='active'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button><button data-tutor-view='murid'><span class='bf-tutor-nav-icon'>👧</span><span>Murid</span></button><button data-tutor-view='jadwal'><span class='bf-tutor-nav-icon'>🗓️</span><span>Jadwal</span></button><button data-tutor-view='tasks'><span class='bf-tutor-nav-icon'>📂</span><span>Tugas Tentor</span></button><button data-tutor-view='bank'><span class='bf-tutor-nav-icon'>📚</span><span>Bank Soal</span></button><button data-tutor-view='progress'><span class='bf-tutor-nav-icon'>📝</span><span>Catatan</span></button><button data-tutor-view='payroll'><span class='bf-tutor-nav-icon'>💰</span><span>Gaji</span></button>";
   panel.insertBefore(nav,panel.firstChild);
  }else if(!nav.querySelector("[data-tutor-view='dashboard']")){
   nav.insertAdjacentHTML("afterbegin","<button data-tutor-view='dashboard'><span class='bf-tutor-nav-icon'>⌂</span><span>Dashboard</span></button>");
@@ -495,20 +532,20 @@ function setupTutorWorkspace(){
  let dashboard=byId("bfTutorDashboardSection");
  if(!dashboard){dashboard=document.createElement("section");dashboard.id="bfTutorDashboardSection";dashboard.className="bf-tutor-dashboard";dashboard.dataset.bfSection="dashboard";panel.insertBefore(dashboard,nav.nextSibling);}
  const ensure=(id,title,section)=>{let el=byId(id);if(!el){el=document.createElement("section");el.id=id;el.className="portal-panel";el.dataset.bfSection=section;panel.appendChild(el);}return el;};
- ensure("bfTutorVideoSection","Tugas Konten Video","video");
+ ensure("bfTutorVideoSection","Tugas Konten Video","tasks");
  ensure("bfTutorProgressSection","Catatan Perkembangan Murid","progress");
  ensure("bfTutorPayrollSection","Gaji Saya","payroll");
-  ensure("bfTutorDocumentationSection","Dokumentasi Kegiatan","documentation");
+  ensure("bfTutorDocumentationSection","Dokumentasi Kegiatan","tasks");
  const show=view=>{
   panel.querySelectorAll("[data-bf-section]").forEach(el=>el.style.display=el.dataset.bfSection===view?"":"none");
   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.tutorView===view));
   if(view==="dashboard")renderTutorDashboard();
   if(view==="murid")renderTutorStudentDirectory();
-  if(view==="video")renderTutorVideoTasks();
+  if(view==="tasks"){renderTutorVideoTasks();renderTutorDocumentation();}
   if(view==="progress")renderTutorProgressReports();
   if(view==="payroll")renderTutorPayroll();
   if(view==="bank")renderTutorBankQuestions();
-   if(view==="documentation")renderTutorDocumentation();
+
  };
  nav.querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.dataset.tutorView));
  show("dashboard");
@@ -636,6 +673,8 @@ renderAdmin=async function(){
  addAdminTabs();
  if(currentView==="attendance"){await renderAdminAttendance();}
  else if(currentView==="student_registrations"){await renderAdminStudentRegistrations();}
+ else if(currentView==="accounts"){await renderAdminAccounts();}
+ else if(currentView==="tutor_tasks"){await renderAdminTutorTasks();}
  else if(currentView==="activity_documentation"){await renderAdminDocumentation();}
  else if(currentView==="content_tasks"){await renderAdminVideoTasks();}
  else if(currentView==="progress_reports"){await renderAdminProgressReports();}
