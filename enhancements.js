@@ -22,7 +22,7 @@ const baseOpenRecordForm=openRecordForm;
 
 function addAdminTabs(){
  const nav=byId("adminTabs"); if(!nav) return;
- const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["activity_documentation","📷","Dokumentasi Kegiatan"],["content_tasks","🎬","Tugas Konten"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"],["accounts","🔐","Akun & Login"]];
+ const items=[["student_registrations","🗂️","Verifikasi Pendaftaran"],["tutor_tasks","📂","Tugas Tentor"],["progress_reports","📘","Perkembangan Murid"],["tutor_payroll","💰","Gaji Tentor"],["accounts","🔐","Akun & Login"]];
  items.forEach(([view,icon,label])=>{if(!nav.querySelector("[data-view='"+view+"']"))nav.insertAdjacentHTML("beforeend","<button data-view='"+view+"'><span class='nav-icon'>"+icon+"</span><span>"+label+"</span></button>");});
 }
 async function renderAdminStudentRegistrations(){
@@ -120,6 +120,19 @@ async function renderAdminAccounts(){
   output.innerHTML="<strong>Kata sandi sementara untuk "+safe(user.full_name||user.email)+"</strong><p>Kirim kata sandi ini secara pribadi kepada Tentor. Kata sandi ini menggantikan kata sandi lama dan hanya ditampilkan pada proses reset ini.</p><input id='bfAccountTemporaryPassword' type='text' readonly value='"+safe(temporaryPassword)+"' autocomplete='off'><button type='button' class='small-btn' id='bfCopyAccountTemporaryPassword'>Salin kata sandi</button>";
   byId("bfCopyAccountTemporaryPassword").onclick=async()=>{try{await navigator.clipboard.writeText(temporaryPassword);byId("bfCopyAccountTemporaryPassword").textContent="Tersalin";}catch{byId("bfAccountTemporaryPassword").focus();byId("bfAccountTemporaryPassword").select();}};
   output.scrollIntoView({behavior:"smooth",block:"nearest"});
+ });
+}
+let adminTutorTaskSection="documentation";
+async function renderAdminTutorTasks(){
+ await (adminTutorTaskSection==="documentation"?renderAdminDocumentation():renderAdminVideoTasks());
+ const root=byId("adminContent");
+ const bar=document.createElement("div");
+ bar.className="portal-actions";
+ bar.innerHTML="<button type='button' class='small-btn "+(adminTutorTaskSection==="documentation"?"active":"")+"' data-admin-task-section='documentation'>Dokumentasi Kegiatan</button><button type='button' class='small-btn "+(adminTutorTaskSection==="content"?"active":"")+"' data-admin-task-section='content'>Tugas Konten</button>";
+ root.insertBefore(bar,root.firstChild);
+ bar.querySelectorAll("[data-admin-task-section]").forEach(button=>button.onclick=async()=>{
+  adminTutorTaskSection=button.dataset.adminTaskSection;
+  await renderAdminTutorTasks();
  });
 }
 async function renderAdminVideoTasks(){
@@ -661,6 +674,7 @@ renderAdmin=async function(){
  if(currentView==="attendance"){await renderAdminAttendance();}
  else if(currentView==="student_registrations"){await renderAdminStudentRegistrations();}
  else if(currentView==="accounts"){await renderAdminAccounts();}
+ else if(currentView==="tutor_tasks"){await renderAdminTutorTasks();}
  else if(currentView==="activity_documentation"){await renderAdminDocumentation();}
  else if(currentView==="content_tasks"){await renderAdminVideoTasks();}
  else if(currentView==="progress_reports"){await renderAdminProgressReports();}
