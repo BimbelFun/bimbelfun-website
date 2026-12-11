@@ -115,10 +115,10 @@ async function renderAdminAccounts(){
   button.disabled=false;button.textContent="Buat tautan reset kata sandi";
   const output=byId("bfAccountResetResult");output.classList.remove("portal-hidden");
   if(result.error||result.data?.error){output.innerHTML="<strong>Gagal membuat tautan reset</strong><p>"+safe(result.data?.error||result.error?.message||"Terjadi kesalahan.")+"</p>";return;}
-  const link=String(result.data?.action_link||"");
-  if(!link){output.innerHTML="<strong>Tautan reset tidak tersedia.</strong>";return;}
-  output.innerHTML="<strong>Tautan reset untuk "+safe(user.full_name||user.email)+"</strong><p>Salin dan kirim tautan ini secara pribadi kepada Tentor yang bersangkutan. Tautan bersifat rahasia dan hanya untuk satu kali penggunaan.</p><p><a href='"+safe(link)+"' target='_blank' rel='noopener'>Buka tautan reset</a></p><textarea id='bfAccountResetLink' rows='3' readonly>"+safe(link)+"</textarea><button type='button' class='small-btn' id='bfCopyAccountResetLink'>Salin tautan</button>";
-  byId("bfCopyAccountResetLink").onclick=async()=>{try{await navigator.clipboard.writeText(link);byId("bfCopyAccountResetLink").textContent="Tersalin";}catch{byId("bfAccountResetLink").focus();byId("bfAccountResetLink").select();}};
+  const temporaryPassword=String(result.data?.temporary_password||"");
+  if(!temporaryPassword){output.innerHTML="<strong>Kata sandi sementara tidak tersedia.</strong>";return;}
+  output.innerHTML="<strong>Kata sandi sementara untuk "+safe(user.full_name||user.email)+"</strong><p>Kirim kata sandi ini secara pribadi kepada Tentor. Kata sandi ini menggantikan kata sandi lama dan hanya ditampilkan pada proses reset ini.</p><input id='bfAccountTemporaryPassword' type='text' readonly value='"+safe(temporaryPassword)+"' autocomplete='off'><button type='button' class='small-btn' id='bfCopyAccountTemporaryPassword'>Salin kata sandi</button>";
+  byId("bfCopyAccountTemporaryPassword").onclick=async()=>{try{await navigator.clipboard.writeText(temporaryPassword);byId("bfCopyAccountTemporaryPassword").textContent="Tersalin";}catch{byId("bfAccountTemporaryPassword").focus();byId("bfAccountTemporaryPassword").select();}};
   output.scrollIntoView({behavior:"smooth",block:"nearest"});
  });
 }
