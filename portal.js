@@ -99,6 +99,7 @@ async function loadTutor(uid){
  $("checkInBtn").disabled=true;$("checkOutBtn").disabled=true;
  await refreshTutorAttendance();
  await loadTutorHistory();
+ await loadTutorAttendanceRequests();
 }
 async function loadTutorAttendanceOptions(){
  const s=tutorSchedules.find(x=>x.id===selectedScheduleId);
@@ -113,6 +114,31 @@ async function loadTutorAttendanceOptions(){
 
 
 }
+
+async function loadTutorAttendanceRequests(){
+ const body=$("tutorAttendanceRequests");if(!body||!tutorRecord)return;
+ const {data,error}=await db.from("attendance_requests").select("id,missed_date,reason,status,admin_note,created_at,reviewed_at,completed_at,students(full_name),schedules(subject,day_of_week)").eq("tutor_id",tutorRecord.id).order("created_at",{ascending:false}).limit(30);
+ const labels={pending:"Menunggu Persetujuan",approved:"Disetujui — Menunggu Admin Mengisi",rejected:"Ditolak",completed:"Selesai"};
+ body.innerHTML=error?'<tr><td colspan="5">'+esc(error.message)+'</td></tr>':data?.length?data.map(r=>'<tr><td>'+esc(r.missed_date)+'</td><td>'+esc(r.students?.full_name||"-")+'</td><td>'+esc(r.schedules?.subject||"-")+'</td><td>'+esc(labels[r.status]||r.status)+'</td><td>'+esc(r.admin_note||"-")+'</td></tr>').join(""):'<tr><td colspan="5">Belum ada pengajuan presensi.</td></tr>';
+}
+async function submitAttendanceRequest(e){
+ e.preventDefault();
+ if(!tutorRecord||!selectedScheduleId||!$("tutorStudent").value){showMessage("Pilih murid dan jadwal terlebih dahulu.",true);return}
+ const schedule=tutorSchedules.find(x=>x.id===selectedScheduleId);
+ const date=String($("missedAttendanceDate").value||"");
+ const reason=String($("missedAttendanceReason").value||"").trim();
+ if(!date||!reason){showMessage("Isi tanggal presensi yang terlewat dan alasannya.",true);return}
+ if(date>=today()){showMessage("Pengajuan hanya untuk tanggal yang sudah terlewat.",true);return}
+ const dayOfWeek=new Date(date+"T12:00:00").getDay();
+ if(Number(schedule?.day_of_week)!==dayOfWeek){showMessage("Tanggal yang dipilih bukan hari jadwal murid ini.",true);return}
+ const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;
+ const {error}=await db.from("attendance_requests").insert({tutor_id:tutorRecord.id,student_id:$("tutorStudent").value,schedule_id:selectedScheduleId,missed_date:date,reason,status:"pending"});
+ button.disabled=false;
+ if(error){showMessage(error.message.includes("duplicate")?"Pengajuan untuk jadwal dan tanggal tersebut sudah tercatat.":error.message,true);return}
+ $("attendanceRequestForm").reset();showMessage("Pengajuan berhasil dikirim. Admin dapat memeriksanya melalui menu Pengajuan Presensi.");
+ await loadTutorAttendanceRequests();
+}
+
 async function loadTutorHistory(){
  const {data:history,error}=await db.from("attendance_records").select("attendance_date,check_in,check_out,status,subject,student_name_snapshot,class_name_snapshot,duration_minutes_snapshot,schedule_day_snapshot,students(full_name),schedule_id,schedules(duration_minutes,classes(class_name))").eq("tutor_id",tutorRecord.id).order("attendance_date",{ascending:false}).limit(60);
  const body=$("tutorAttendanceHistory");if(!body)return;
@@ -143,12 +169,13 @@ async function refreshTutorAttendance(){
 }
 function startRealtime(role){
  if(realtimeChannel)db.removeChannel(realtimeChannel);
- const tables=["tutors","students","programs","classes","class_tutors","tutor_students","class_students","schedules","attendance_records","invoices","payments","expenses"];
+ const tables=["tutors","students","programs","classes","class_tutors","tutor_students","class_students","schedules","attendance_records","attendance_requests","invoices","payments","expenses"];
  realtimeChannel=db.channel("bimbelfun-live-updates");
  for(const table of tables)realtimeChannel=realtimeChannel.on("postgres_changes",{event:"*",schema:"public",table},async()=>{
   if(role==="admin"){await renderAdmin();return}
   if(["class_tutors","tutor_students","class_students","schedules","tutors","students","classes"].includes(table)){await loadTutor(currentUser.id);return}
   if(table==="attendance_records"){await refreshTutorAttendance();await loadTutorHistory()}
+  if(table==="attendance_requests"){await loadTutorAttendanceRequests()}
  });
  realtimeChannel.subscribe();
 }
@@ -219,6 +246,7 @@ async function renderAdmin(){
   return;
  }
  if(currentView==="attendance"){await loadAttendanceAdmin();return}
+ if(currentView==="attendance_requests"){await loadAttendanceRequestsAdmin();return}
  if(currentView==="reports"){await loadMonthlyReports();return}
  if(currentView==="invoices"){await loadInvoicesAdmin();return}
  const cfg=configs[currentView];if(!cfg)return;
@@ -473,6 +501,39 @@ async function openAttendanceEditForm(record){
  $("cancelAttendanceEdit").onclick=()=>wrap.innerHTML="";
  $("attendanceEditForm").onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),date=String(fd.get("attendance_date")),timeIn=String(fd.get("check_in")||""),timeOut=String(fd.get("check_out")||""),payload={attendance_date:date,check_in:timeIn?new Date(date+"T"+timeIn+":00").toISOString():null,check_out:timeOut?new Date(date+"T"+timeOut+":00").toISOString():null,status:String(fd.get("status")||"").trim()};const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$("attendanceEditMessage").textContent="Menyimpan koreksi...";const {error}=await db.from("attendance_records").update(payload).eq("id",record.id);button.disabled=false;if(error){$("attendanceEditMessage").textContent="Gagal menyimpan: "+error.message;return}await loadAttendanceAdmin()};
 }
+
+async function openRequestAttendanceForm(request){
+ const wrap=$("attendanceRequestAdminFormWrap");
+ const asTime=v=>v?new Date(v).toTimeString().slice(0,5):"";
+ wrap.innerHTML='<form id="requestAttendanceEntryForm" class="admin-form"><h3>Masukkan Presensi — '+esc(request.students?.full_name||"Murid")+'</h3><p class="portal-muted">Tanggal: '+esc(request.missed_date)+' · Tentor: '+esc(request.tutors?.full_name||"-")+'</p><label>Jam masuk<input name="check_in" type="time" required></label><label>Jam pulang<input name="check_out" type="time"></label><label>Catatan Admin<input name="admin_note" type="text" value="'+esc(request.admin_note||"")+'" placeholder="Opsional"></label><div class="portal-actions"><button class="portal-btn" type="submit">Simpan Presensi &amp; Tandai Selesai</button><button class="small-btn" type="button" id="cancelRequestAttendanceEntry">Batal</button></div><p id="requestAttendanceEntryMessage" class="portal-muted" role="status"></p></form>';
+ $("cancelRequestAttendanceEntry").onclick=()=>wrap.innerHTML="";
+ $("requestAttendanceEntryForm").onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.currentTarget),timeIn=String(fd.get("check_in")||""),timeOut=String(fd.get("check_out")||""),address=String(request.students?.address||"").trim();
+  if(!address){$("requestAttendanceEntryMessage").textContent="Alamat murid belum diisi. Lengkapi alamat di menu Murid terlebih dahulu.";return}
+  const toIso=t=>t?new Date(request.missed_date+"T"+t+":00").toISOString():null;
+  const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$("requestAttendanceEntryMessage").textContent="Menyimpan presensi...";
+  const payload={tutor_id:request.tutor_id,schedule_id:request.schedule_id,attendance_date:request.missed_date,check_in:toIso(timeIn),check_out:toIso(timeOut),status:"hadir",student_id:request.student_id,subject:request.schedules?.subject||null,teaching_address:address,student_name_snapshot:request.students?.full_name||null,class_name_snapshot:request.schedules?.classes?.class_name||null,schedule_day_snapshot:request.schedules?.day_of_week??null,duration_minutes_snapshot:request.schedules?.duration_minutes??null};
+  const inserted=await db.from("attendance_records").insert(payload).select("id").single();
+  if(inserted.error){button.disabled=false;$("requestAttendanceEntryMessage").textContent="Gagal menyimpan presensi: "+inserted.error.message;return}
+  const updated=await db.from("attendance_requests").update({status:"completed",attendance_record_id:inserted.data.id,admin_note:String(fd.get("admin_note")||"").trim()||request.admin_note||null,completed_at:new Date().toISOString(),reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()}).eq("id",request.id);
+  if(updated.error){button.disabled=false;$("requestAttendanceEntryMessage").textContent="Presensi tersimpan, tetapi status pengajuan belum berubah: "+updated.error.message;return}
+  await loadAttendanceRequestsAdmin();
+ };
+}
+async function loadAttendanceRequestsAdmin(){
+ const root=$("adminContent");
+ root.innerHTML='<div class="portal-head"><div><h2>Pengajuan Presensi Terlewat</h2><p class="portal-muted">Periksa pengajuan Tentor, setujui atau tolak, lalu masukkan presensi secara manual jika disetujui.</p></div><button id="refreshAttendanceRequests" class="portal-btn" type="button">Muat Ulang</button></div><div id="attendanceRequestAdminFormWrap"></div><div style="overflow:auto"><table class="portal-table"><thead><tr><th>Tanggal Terlewat</th><th>Tentor</th><th>Murid</th><th>Mapel</th><th>Alasan</th><th>Status</th><th>Catatan Admin</th><th>Aksi</th></tr></thead><tbody id="attendanceRequestAdminRows"><tr><td colspan="8">Memuat pengajuan...</td></tr></tbody></table></div>';
+ $("refreshAttendanceRequests").onclick=loadAttendanceRequestsAdmin;
+ const {data,error}=await db.from("attendance_requests").select("id,tutor_id,student_id,schedule_id,missed_date,reason,status,admin_note,created_at,students(full_name,address),tutors(full_name),schedules(subject,day_of_week,duration_minutes,classes(class_name))").order("created_at",{ascending:false}).limit(250);
+ const body=$("attendanceRequestAdminRows");
+ if(error){body.innerHTML='<tr><td colspan="8">'+esc(error.message)+'</td></tr>';return}
+ const labels={pending:"Menunggu",approved:"Disetujui",rejected:"Ditolak",completed:"Selesai"};
+ body.innerHTML=data?.length?data.map(r=>'<tr><td>'+esc(r.missed_date)+'</td><td>'+esc(r.tutors?.full_name||"-")+'</td><td>'+esc(r.students?.full_name||"-")+'</td><td>'+esc(r.schedules?.subject||"-")+'</td><td>'+esc(r.reason)+'</td><td>'+esc(labels[r.status]||r.status)+'</td><td>'+esc(r.admin_note||"-")+'</td><td>'+(r.status==="pending"?'<button class="small-btn" data-approve-request="'+r.id+'">Setujui</button> <button class="small-btn" data-reject-request="'+r.id+'">Tolak</button>':r.status==="approved"?'<button class="small-btn" data-enter-request-attendance="'+r.id+'">Masukkan Presensi</button>':r.status==="rejected"?'<span class="portal-muted">Ditolak</span>':'<span class="portal-muted">Selesai</span>')+'</td></tr>').join(""):'<tr><td colspan="8">Belum ada pengajuan.</td></tr>';
+ body.querySelectorAll("[data-approve-request]").forEach(button=>button.onclick=async()=>{const request=data.find(r=>r.id===button.dataset.approveRequest);if(!request)return;if(!confirm("Setujui pengajuan presensi untuk "+(request.students?.full_name||"murid")+" tanggal "+request.missed_date+"?"))return;const {error}=await db.from("attendance_requests").update({status:"approved",reviewed_by:currentUser.id,reviewed_at:new Date().toISOString(),admin_note:null}).eq("id",request.id);if(error)alert("Gagal menyetujui: "+error.message);else await loadAttendanceRequestsAdmin()});
+ body.querySelectorAll("[data-reject-request]").forEach(button=>button.onclick=async()=>{const request=data.find(r=>r.id===button.dataset.rejectRequest);if(!request)return;const note=prompt("Tuliskan alasan penolakan untuk Tentor:");if(note===null)return;if(!note.trim()){alert("Alasan penolakan wajib diisi.");return}const {error}=await db.from("attendance_requests").update({status:"rejected",admin_note:note.trim(),reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()}).eq("id",request.id);if(error)alert("Gagal menolak: "+error.message);else await loadAttendanceRequestsAdmin()});
+ body.querySelectorAll("[data-enter-request-attendance]").forEach(button=>button.onclick=()=>{const request=data.find(r=>r.id===button.dataset.enterRequestAttendance);if(request)openRequestAttendanceForm(request)});
+}
+
 async function loadAttendanceAdmin(){
  $("adminContent").innerHTML='<h2>Rekap Presensi Tentor</h2><p class="portal-muted">Admin dapat memperbaiki data presensi. Setiap koreksi akan masuk ke riwayat audit.</p><button id="refreshAttendance" class="portal-btn">Muat Ulang</button><div id="attendanceEditFormWrap"></div><div style="overflow:auto;margin-top:16px"><table class="portal-table"><thead><tr><th>Tanggal</th><th>Nama Tentor</th><th>Kelas</th><th>Murid</th><th>Mapel</th><th>Masuk</th><th>Pulang</th><th>Durasi</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="attendanceRows"><tr><td colspan="10">Memuat data...</td></tr></tbody></table></div>';
  $("refreshAttendance").onclick=loadAttendanceAdmin;
@@ -551,7 +612,7 @@ $("loginForm").addEventListener("submit",async e=>{
  await loadSession(selectedLoginRole);
 });
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();location.reload()});
-$("contactAdminWhatsApp").addEventListener("click",()=>{const schedule=tutorSchedules.find(x=>x.id===selectedScheduleId);const student=$("tutorStudent").selectedOptions[0]?.textContent||"-";const dayNames=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];const scheduledDay=schedule?dayNames[schedule.day_of_week]||"-":"Belum dipilih";const message="Halo Admin Bimbel Fun, saya ingin mengajukan pemeriksaan/perbaikan presensi yang terlewat.\\n\\nNama Tentor: "+(tutorRecord?.full_name||"-")+"\\nNama Murid: "+student+"\\nHari jadwal: "+scheduledDay+"\\nTanggal presensi yang terlewat: (isi tanggal)\\nMata pelajaran: "+(schedule?.subject||$("tutorSubject").value||"-")+"\\nAlasan: (isi alasan)\\n\\nMohon arahan Admin. Terima kasih.";window.open("https://wa.me/6285801183555?text="+encodeURIComponent(message),"_blank","noopener");});
+$("attendanceRequestForm").addEventListener("submit",submitAttendanceRequest);
  $("checkInBtn").addEventListener("click",async()=>{if(!tutorRecord||!selectedScheduleId)return;if(!$("tutorStudent").value){showMessage("Pilih murid yang diajar terlebih dahulu.",true);return}const schedule=tutorSchedules.find(x=>x.id===selectedScheduleId);if(!tutorScheduleMatchesToday(schedule)){const dayNames=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];showMessage("Presensi hanya dapat dilakukan pada hari jadwal ("+(dayNames[schedule?.day_of_week]||"-")+"). Jika hari tersebut terlewat, hubungi Admin melalui WhatsApp.",true);await refreshTutorAttendance();return}const teachingAddress=String(schedule?.student_address||"").trim();if(!teachingAddress){showMessage("Alamat rumah murid belum diisi. Minta Admin melengkapinya pada data Murid sebelum presensi.",true);return}const groupCount=$("groupStudentCount").value;if(schedule?.has_group_learning&&(!groupCount||Number(groupCount)<1||!Number.isInteger(Number(groupCount)))){showMessage("Jadwal ini memiliki kelompok belajar. Isi jumlah murid kelompok terlebih dahulu.",true);$("groupStudentCount").focus();return}const {error}=await db.from("attendance_records").insert({tutor_id:tutorRecord.id,schedule_id:selectedScheduleId,attendance_date:today(),check_in:new Date().toISOString(),status:"hadir",student_id:$("tutorStudent").value||null,subject:$("tutorSubject").value||null,teaching_address:teachingAddress,student_name_snapshot:schedule?.student_name||null,class_name_snapshot:schedule?.class_name||null,schedule_day_snapshot:schedule?.day_of_week||null,duration_minutes_snapshot:schedule?.duration_minutes||null,group_student_count:schedule?.has_group_learning?Number(groupCount):null});if(error){showMessage(error.message,true);return}showMessage("Presensi masuk tersimpan.");await refreshTutorAttendance()});
 $("checkOutBtn").addEventListener("click",async()=>{if(!tutorRecord||!selectedScheduleId)return;const {error}=await db.from("attendance_records").update({check_out:new Date().toISOString()}).eq("tutor_id",tutorRecord.id).eq("schedule_id",selectedScheduleId).eq("student_id",$("tutorStudent").value).eq("attendance_date",today());if(error){showMessage(error.message,true);return}showMessage("Presensi pulang tersimpan.");await refreshTutorAttendance()});
 db.auth.onAuthStateChange((_event,session)=>{if(!session){currentUser=null;if(realtimeChannel){db.removeChannel(realtimeChannel);realtimeChannel=null;}$("appPanel").classList.add("portal-hidden");if(selectedLoginRole)$("loginPanel").classList.remove("portal-hidden")}});
