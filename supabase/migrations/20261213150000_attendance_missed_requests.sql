@@ -22,7 +22,7 @@ create index if not exists attendance_requests_tutor_created_idx
   on public.attendance_requests(tutor_id, created_at desc);
 create index if not exists attendance_requests_status_created_idx
   on public.attendance_requests(status, created_at desc);
-create unique index if not exists attendance_requests_one_open_per_session
+create unique index if not exists attendance_requests_one_nonrejected_per_session
   on public.attendance_requests(tutor_id, student_id, schedule_id, missed_date)
   where status in ('pending','approved','completed');
 
