@@ -24,7 +24,7 @@ create index if not exists attendance_requests_status_created_idx
   on public.attendance_requests(status, created_at desc);
 create unique index if not exists attendance_requests_one_open_per_session
   on public.attendance_requests(tutor_id, student_id, schedule_id, missed_date)
-  where status in ('pending','approved');
+  where status in ('pending','approved','completed');
 
 alter table public.attendance_requests enable row level security;
 
@@ -63,3 +63,13 @@ create policy "attendance requests admin manage all"
   with check (public.bimbelfun_is_admin());
 
 grant select, insert, update on public.attendance_requests to authenticated;
+
+-- Enable Supabase Realtime updates for the tutor's request-status list when available.
+do $$
+begin
+  alter publication supabase_realtime add table public.attendance_requests;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end;
+$$;
