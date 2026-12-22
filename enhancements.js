@@ -307,6 +307,17 @@ async function renderTutorProgressReports(){
  }
  await load();
 }
+
+async function bimbelFunDriveUpload(file, folderKey, filename) {
+ const sessionResult=await db.auth.getSession(), session=sessionResult.data?.session;
+ if(sessionResult.error||!session?.access_token) throw new Error("Sesi login berakhir. Silakan login kembali.");
+ const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(new Error("File tidak dapat dibaca."));reader.readAsDataURL(file);});
+ const response=await fetch("https://eoghhxnxugvsxxjotenu.supabase.co/functions/v1/google-drive-upload",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":"sb_publishable_XNEladKm2lliq4h40XMcTQ_qsarZcTe","Content-Type":"application/json"},body:JSON.stringify({folderKey,fileBase64:base64,filename,mimeType:file.type})});
+ const result=await response.json().catch(()=>({success:false,error:"Respons server tidak valid."}));
+ if(!response.ok||!result.success) throw new Error(result.error||"Unggah ke Google Drive gagal.");
+ return result;
+}
+
 async function renderTutorDocumentation(){
  const root=byId("bfTutorDocumentationSection");if(!root)return;
  const assigned=await getTutorDirectoryData();
@@ -318,18 +329,24 @@ async function renderTutorDocumentation(){
   if(!(file instanceof File)||!file.size){msg.textContent="Pilih foto terlebih dahulu.";return;}
   if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8388608){msg.textContent="Format foto harus JPG, PNG, atau WEBP dan maksimal 8 MB.";return;}
   const button=form.querySelector("button[type='submit']");button.disabled=true;msg.textContent="Mengunggah foto...";
-  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp",path=tutorRecord.id+"/"+crypto.randomUUID()+"."+ext;
-  const uploaded=await db.storage.from("tutor-activity-docs").upload(path,file,{contentType:file.type,upsert:false});
-  if(uploaded.error){msg.textContent="Gagal mengunggah foto: "+uploaded.error.message;button.disabled=false;return;}
-  const saved=await db.from("tutor_activity_documentation").insert({tutor_id:tutorRecord.id,student_id:fd.get("student_id")||null,title:fd.get("title"),description:fd.get("description")||null,activity_date:fd.get("activity_date"),file_path:path,file_name:file.name,mime_type:file.type,file_size:file.size});
-  if(saved.error){await db.storage.from("tutor-activity-docs").remove([path]);msg.textContent="Gagal menyimpan arsip: "+saved.error.message;button.disabled=false;return;}
+
+  try {
+   const studentName=fd.get("student_id")?(assigned.students||[]).find(x=>x.id===fd.get("student_id"))?.full_name:"Kegiatan Kelompok";
+   const dateLabel=String(fd.get("activity_date")||new Date().toISOString().slice(0,10)).split("-").reverse().join("-");
+   const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
+   const filename=(tutorRecord.full_name+" - "+(studentName||"Kegiatan")+" - "+dateLabel+"."+ext).replace(/[\\/:*?"<>|]/g,"-");
+   const drive=await bimbelFunDriveUpload(file,"documentation",filename);
+   const saved=await db.from("tutor_activity_documentation").insert({tutor_id:tutorRecord.id,student_id:fd.get("student_id")||null,title:fd.get("title"),description:fd.get("description")||null,activity_date:fd.get("activity_date"),file_path:"drive:"+drive.fileId,file_name:drive.filename,mime_type:file.type,file_size:file.size,drive_file_id:drive.fileId,drive_url:drive.url,storage_provider:"google_drive"});
+   if(saved.error){msg.textContent="File sudah masuk Google Drive, tetapi arsip website gagal dicatat: "+saved.error.message+". Hubungi Admin.";button.disabled=false;return;}
   form.reset();form.elements.activity_date.value=new Date().toISOString().slice(0,10);msg.textContent="Dokumentasi berhasil disimpan.";button.disabled=false;await loadOwnDocs();
  };
  async function loadOwnDocs(){
   const list=byId("bfTutorDocumentationList");
-  const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,students(full_name)").eq("tutor_id",tutorRecord.id).order("activity_date",{ascending:false}).limit(100);
+  const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,drive_url,storage_provider,students(full_name)").eq("tutor_id",tutorRecord.id).order("activity_date",{ascending:false}).limit(100);
   if(error){list.textContent=error.message;return;}
-  const cards=await Promise.all((data||[]).map(async d=>{const {data:signed}=await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600);return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · "+safe(d.students?.full_name||"Kegiatan kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p><div class='portal-actions'><a class='small-btn' href='"+safe(signed?.signedUrl||"#")+"' target='_blank' rel='noopener'>Lihat Foto</a><button class='small-btn danger' data-delete-own-doc='"+d.id+"'>Hapus</button></div></article>";}));
+
+  const cards=await Promise.all((data||[]).map(async d=>{const signed=d.drive_url?{signedUrl:d.drive_url}:(await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600)).data;return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · "+safe(d.students?.full_name||"Kegiatan kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p><div class='portal-actions'><a class='small-btn' href='"+safe(signed?.signedUrl||"#")+"' target='_blank' rel='noopener'>Lihat Foto</a><button class='small-btn danger' data-delete-own-doc='"+d.id+"'>Hapus</button></div></article>";}));
+
   list.innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada dokumentasi kegiatan.</p>";
   list.querySelectorAll("[data-delete-own-doc]").forEach(b=>b.onclick=async()=>{const doc=data.find(x=>x.id===b.dataset.deleteOwnDoc);if(!doc||!confirm("Hapus dokumentasi ini?"))return;const removed=await db.from("tutor_activity_documentation").delete().eq("id",doc.id);if(removed.error){alert(removed.error.message);return;}await db.storage.from("tutor-activity-docs").remove([doc.file_path]);await loadOwnDocs();});
  }
@@ -338,10 +355,12 @@ async function renderTutorDocumentation(){
 async function renderAdminDocumentation(){
  const root=byId("adminContent");
  root.innerHTML="<h2>Dokumentasi Kegiatan Tentor</h2><p class='portal-muted'>Arsip foto kegiatan dari seluruh Tentor. Foto hanya dapat dilihat Admin dan Tentor pemilik.</p><div id='bfAdminDocumentationList'>Memuat dokumentasi...</div>";
- const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,tutors(full_name),students(full_name)").order("activity_date",{ascending:false}).limit(500);
+ const {data,error}=await db.from("tutor_activity_documentation").select("id,title,description,activity_date,file_path,file_name,drive_url,storage_provider,tutors(full_name),students(full_name)").order("activity_date",{ascending:false}).limit(500);
  const list=byId("bfAdminDocumentationList");
  if(error){list.textContent=error.message;return;}
- const cards=await Promise.all((data||[]).map(async d=>{const {data:signed}=await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600);return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · Tentor: "+safe(d.tutors?.full_name||"-")+" · Murid: "+safe(d.students?.full_name||"Kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p></article>";}));
+
+ const cards=await Promise.all((data||[]).map(async d=>{const signed=d.drive_url?{signedUrl:d.drive_url}:(await db.storage.from("tutor-activity-docs").createSignedUrl(d.file_path,3600)).data;return "<article class='bf-feature-card'><strong>"+safe(d.title)+"</strong><div class='portal-muted'>"+safe(d.activity_date)+" · Tentor: "+safe(d.tutors?.full_name||"-")+" · Murid: "+safe(d.students?.full_name||"Kelompok / umum")+"</div>"+(signed?.signedUrl?"<a href='"+safe(signed.signedUrl)+"' target='_blank' rel='noopener'><img class='bf-documentation-image' src='"+safe(signed.signedUrl)+"' alt='"+safe(d.title)+"'></a>":"<p class='portal-muted'>Foto tidak dapat dibuka.</p>")+"<p>"+safe(d.description||"")+"</p></article>";}));
+
  list.innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada dokumentasi yang diunggah.</p>";
 }
 async function renderTutorPayroll(){
