@@ -549,10 +549,12 @@ async function loadAttendanceRequestsAdmin(){
  const body=$("attendanceRequestAdminRows");
  if(error){body.innerHTML='<tr><td colspan="9">'+esc(error.message)+'</td></tr>';return}
  const labels={pending:"Menunggu",approved:"Disetujui",rejected:"Ditolak",completed:"Selesai"};
- body.innerHTML=data?.length?data.map(r=>'<tr><td>'+esc(r.missed_date)+'</td><td>'+esc(r.tutors?.full_name||"-")+'</td><td>'+esc(r.students?.full_name||"-")+'</td><td>'+esc(r.schedules?.subject||"-")+'</td><td>'+esc((r.check_in_time||"-")+" – "+(r.check_out_time||"-"))+'</td><td>'+esc(r.reason)+'</td><td>'+esc(labels[r.status]||r.status)+'</td><td>'+esc(r.admin_note||"-")+'</td><td>'+(r.status==="pending"?'<button class="small-btn" data-approve-request="'+r.id+'">Setujui</button> <button class="small-btn" data-reject-request="'+r.id+'">Tolak</button>':r.status==="approved"?'<span class="portal-muted">Disetujui</span>':r.status==="rejected"?'<span class="portal-muted">Ditolak</span>':'<span class="portal-muted">Selesai</span>')+'</td></tr>').join(""):'<tr><td colspan="9">Belum ada pengajuan.</td></tr>';
- body.querySelectorAll("[data-approve-request]").forEach(button=>button.onclick=async()=>{
-  const request=data.find(r=>r.id===button.dataset.approveRequest);if(!request)return;
-  if(!confirm("Setujui dan catat presensi "+(request.students?.full_name||"murid")+" tanggal "+request.missed_date+" pukul "+request.check_in_time+"–"+request.check_out_time+"?"))return;
+ body.innerHTML=data?.length?data.map(r=>'<tr><td>'+esc(r.missed_date)+'</td><td>'+esc(r.tutors?.full_name||"-")+'</td><td>'+esc(r.students?.full_name||"-")+'</td><td>'+esc(r.schedules?.subject||"-")+'</td><td>'+esc((r.check_in_time||"-")+" – "+(r.check_out_time||"-"))+'</td><td>'+esc(r.reason)+'</td><td>'+esc(labels[r.status]||r.status)+'</td><td>'+esc(r.admin_note||"-")+'</td><td>'+(r.status==="pending"?'<button class="small-btn" data-approve-request="'+r.id+'">Setujui</button> <button class="small-btn" data-reject-request="'+r.id+'">Tolak</button>':r.status==="approved"?(r.check_in_time&&r.check_out_time?'<button class="small-btn" data-complete-approved="'+r.id+'">Catat Presensi</button>':'<span class="portal-muted">Disetujui · Menunggu jam</span>'):r.status==="rejected"?'<span class="portal-muted">Ditolak</span>':'<span class="portal-muted">Selesai</span>')+'</td></tr>').join(""):'<tr><td colspan="9">Belum ada pengajuan.</td></tr>';
+ body.querySelectorAll("[data-approve-request],[data-complete-approved]").forEach(button=>button.onclick=async()=>{
+  const requestId=button.dataset.approveRequest||button.dataset.completeApproved;
+  const request=data.find(r=>r.id===requestId);if(!request)return;
+  const actionLabel=request.status==="pending"?"Setujui dan catat":"Catat";
+  if(!confirm(actionLabel+" presensi "+(request.students?.full_name||"murid")+" tanggal "+request.missed_date+" pukul "+request.check_in_time+"–"+request.check_out_time+"?"))return;
   const address=String(request.students?.address||"").trim();
   if(!address){alert("Alamat murid belum diisi. Lengkapi alamat di menu Murid terlebih dahulu.");return}
   if(!request.check_in_time||!request.check_out_time){alert("Jam dari Tentor belum tersedia. Minta Tentor mengirim ulang pengajuan.");return}
@@ -570,7 +572,7 @@ async function loadAttendanceRequestsAdmin(){
     attendanceRecordId=inserted.data.id;
    }
    const now=new Date().toISOString();
-   const updated=await db.from("attendance_requests").update({status:"completed",attendance_record_id:attendanceRecordId,reviewed_by:currentUser.id,reviewed_at:now,completed_at:now,admin_note:"Disetujui dan presensi otomatis dicatat."}).eq("id",request.id).eq("status","pending").select("id,status,attendance_record_id").maybeSingle();
+   const updated=await db.from("attendance_requests").update({status:"completed",attendance_record_id:attendanceRecordId,reviewed_by:currentUser.id,reviewed_at:now,completed_at:now,admin_note:"Disetujui dan presensi otomatis dicatat."}).eq("id",request.id).eq("status",request.status).select("id,status,attendance_record_id").maybeSingle();
    if(updated.error){alert("Presensi sudah tercatat, tetapi status pengajuan gagal diperbarui: "+updated.error.message+". Tekan Muat Ulang; jangan buat pengajuan baru.");return}
    if(!updated.data){
     const latest=await db.from("attendance_requests").select("status,attendance_record_id").eq("id",request.id).maybeSingle();
@@ -581,7 +583,7 @@ async function loadAttendanceRequestsAdmin(){
    alert("Berhasil! Presensi sudah tercatat dan status pengajuan menjadi Selesai.");
    await loadAttendanceRequestsAdmin();
   }catch(error){alert("Terjadi kendala saat menyetujui pengajuan: "+(error?.message||String(error)));}
-  finally{button.disabled=false;button.textContent="Setujui";}
+  finally{button.disabled=false;button.textContent=request.status==="pending"?"Setujui":"Catat Presensi";}
  });
  body.querySelectorAll("[data-reject-request]").forEach(button=>button.onclick=async()=>{const request=data.find(r=>r.id===button.dataset.rejectRequest);if(!request)return;const note=prompt("Tuliskan alasan penolakan untuk Tentor:");if(note===null)return;if(!note.trim()){alert("Alasan penolakan wajib diisi.");return}const {error}=await db.from("attendance_requests").update({status:"rejected",admin_note:note.trim(),reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()}).eq("id",request.id);if(error)alert("Gagal menolak: "+error.message);else await loadAttendanceRequestsAdmin()});
  body.querySelectorAll("[data-enter-request-attendance]").forEach(button=>button.onclick=()=>{const request=data.find(r=>r.id===button.dataset.enterRequestAttendance);if(request)openRequestAttendanceForm(request)});
