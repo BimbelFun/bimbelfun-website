@@ -396,12 +396,13 @@ async function renderTutorBankQuestions(){
    if(result.error){byId("bfBankQuestionMessage").textContent="Gagal menyimpan soal: "+result.error.message;return;}
    const questionId=result.data.id;
    if(file?.size){
-    const path=tutorRecord.id+"/"+questionId+"/"+crypto.randomUUID()+"."+ext;
-    const uploaded=await db.storage.from("tutor-bank-files").upload(path,file,{contentType:mime,upsert:false});
-    if(uploaded.error){editingQuestionId=questionId;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi lampiran gagal diunggah: "+uploaded.error.message;return;}
-    const saved=await db.from("tutor_bank_question_files").upsert({question_id:questionId,owner_tutor_id:tutorRecord.id,file_path:path,file_name:file.name,mime_type:mime,file_size:file.size},{onConflict:"question_id"});
-    if(saved.error){await db.storage.from("tutor-bank-files").remove([path]);editingQuestionId=questionId;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi data lampiran gagal disimpan: "+saved.error.message;return;}
-    if(existing.data?.file_path)await db.storage.from("tutor-bank-files").remove([existing.data.file_path]);
+    try{
+     const dateLabel=new Date().toLocaleDateString("id-ID").replace(/\//g,"-");
+     const filename=(tutorRecord.full_name+" - Bank Soal - "+dateLabel+"."+ext).replace(/[\\/:*?"<>|]/g,"-");
+     const drive=await bimbelFunDriveUpload(file,"bank_questions",filename);
+     const saved=await db.from("tutor_bank_question_files").upsert({question_id:questionId,owner_tutor_id:tutorRecord.id,file_path:"drive:"+drive.fileId,file_name:drive.filename,mime_type:mime,file_size:file.size,drive_file_id:drive.fileId,drive_url:drive.url,storage_provider:"google_drive"},{onConflict:"question_id"});
+     if(saved.error){byId("bfBankQuestionMessage").textContent="File sudah masuk Google Drive, tetapi pencatatan gagal: "+saved.error.message;return;}
+    }catch(error){editingQuestionId=questionId;byId("bfBankQuestionSubmit").textContent="Simpan Perubahan";byId("bfBankQuestionMessage").textContent="Soal tersimpan, tetapi unggah Drive gagal: "+error.message;return;}
    }
    byId("bfBankQuestionMessage").textContent=editingQuestionId?"Perubahan soal berhasil disimpan.":"Soal berhasil ditambahkan ke Bank Soal Anda.";
    editingQuestionId=null;e.currentTarget.reset();byId("bfBankQuestionSubmit").textContent="Simpan Soal";byId("bfBankCurrentFile").textContent="";await load();
@@ -415,7 +416,7 @@ async function renderTutorBankQuestions(){
   ]);
   if(catalog.error){byId("bfBankQuestionList").textContent=catalog.error.message;return;}
   const ids=(catalog.data||[]).map(x=>x.id);
-  const files=ids.length?await db.from("tutor_bank_question_files").select("question_id,file_path,file_name").in("question_id",ids):{data:[],error:null};
+  const files=ids.length?await db.from("tutor_bank_question_files").select("question_id,file_path,file_name,drive_url,storage_provider").in("question_id",ids):{data:[],error:null};
   const fileMap=new Map((files.data||[]).map(x=>[x.question_id,x]));
   const grantSet=new Set((grants.data||[]).map(x=>x.question_id)),reqMap=new Map();
   (requests.data||[]).forEach(x=>{if(!reqMap.has(x.question_id))reqMap.set(x.question_id,x);});
@@ -423,7 +424,7 @@ async function renderTutorBankQuestions(){
   const cards=await Promise.all((catalog.data||[]).map(async q=>{
    const own=q.owner_tutor_id===tutorRecord.id,granted=grantSet.has(q.id),req=reqMap.get(q.id),file=fileMap.get(q.id);
    const action=own||granted?"<button class='small-btn' data-view-question='"+q.id+"'>Lihat soal</button>":req?.status==="pending"?"<span class='portal-muted'>Menunggu persetujuan Admin</span>":"<button class='small-btn' data-request-question='"+q.id+"'>"+(req?.status==="rejected"?"Ajukan akses lagi":"Minta akses")+"</button>";
-   let fileLink="";if(file&&(own||granted)){const signed=await db.storage.from("tutor-bank-files").createSignedUrl(file.file_path,3600);if(signed.data?.signedUrl)fileLink="<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(file.file_name)+"'>Unduh "+safe(file.file_name)+"</a>";}
+   let fileLink="";if(file&&(own||granted)){const signed=file.drive_url?{data:{signedUrl:file.drive_url}}:await db.storage.from("tutor-bank-files").createSignedUrl(file.file_path,3600);if(signed.data?.signedUrl)fileLink="<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(file.file_name)+"'>Unduh "+safe(file.file_name)+"</a>";}
    return "<article class='bf-feature-card'><strong>"+safe(q.title)+"</strong><div>"+safe(q.subject)+" · "+safe(q.grade||q.education_level||"-")+" · Pemilik: "+safe(tutorMap.get(q.owner_tutor_id)||"Tentor")+"</div><div class='portal-actions'>"+action+fileLink+(own?" <button class='small-btn' data-edit-question='"+q.id+"'>Ubah</button> <button class='small-btn danger' data-delete-question='"+q.id+"'>Hapus</button>":"")+"</div></article>";
   }));
   byId("bfBankQuestionList").innerHTML=cards.join("")||"<p class='portal-muted'>Belum ada soal.</p>";
@@ -431,7 +432,7 @@ async function renderTutorBankQuestions(){
    const {data,error}=await db.from("tutor_bank_questions").select("*").eq("id",b.dataset.viewQuestion).single();
    if(error){alert("Akses belum disetujui atau soal tidak ditemukan: "+error.message);return;}
    const detail=byId("bfBankQuestionDetail");
-   const attached=await db.from("tutor_bank_question_files").select("file_path,file_name").eq("question_id",data.id).maybeSingle();const signed=attached.data?await db.storage.from("tutor-bank-files").createSignedUrl(attached.data.file_path,3600):{data:null};detail.innerHTML="<article class='bf-feature-card'><h3>"+safe(data.title)+"</h3><div>"+safe(data.subject)+" · "+safe(data.grade||"-")+"</div><p>"+safe(data.question_text||"")+"</p>"+(signed.data?.signedUrl?"<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(attached.data.file_name)+"'>Buka / Unduh "+safe(attached.data.file_name)+"</a>":"")+(data.options||[]).map(x=>"<div>"+safe(x)+"</div>").join("")+"<p><b>Jawaban:</b> "+safe(data.correct_answer||"-")+"</p><p><b>Pembahasan:</b> "+safe(data.explanation||"-")+"</p></article>";
+   const attached=await db.from("tutor_bank_question_files").select("file_path,file_name,drive_url,storage_provider").eq("question_id",data.id).maybeSingle();const signed=attached.data?(attached.data.drive_url?{data:{signedUrl:attached.data.drive_url}}:await db.storage.from("tutor-bank-files").createSignedUrl(attached.data.file_path,3600)):{data:null};detail.innerHTML="<article class='bf-feature-card'><h3>"+safe(data.title)+"</h3><div>"+safe(data.subject)+" · "+safe(data.grade||"-")+"</div><p>"+safe(data.question_text||"")+"</p>"+(signed.data?.signedUrl?"<a class='small-btn' href='"+safe(signed.data.signedUrl)+"' target='_blank' rel='noopener' download='"+safe(attached.data.file_name)+"'>Buka / Unduh "+safe(attached.data.file_name)+"</a>":"")+(data.options||[]).map(x=>"<div>"+safe(x)+"</div>").join("")+"<p><b>Jawaban:</b> "+safe(data.correct_answer||"-")+"</p><p><b>Pembahasan:</b> "+safe(data.explanation||"-")+"</p></article>";
   });
   byId("bfBankQuestionList").querySelectorAll("[data-request-question]").forEach(b=>b.onclick=async()=>{
    const {error}=await db.from("tutor_bank_access_requests").insert({question_id:b.dataset.requestQuestion,requester_tutor_id:tutorRecord.id});
