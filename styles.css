@@ -757,3 +757,19 @@ body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome a.small-btn{
   align-self:flex-start;
  }
 }
+
+/* Tutor reminder for approved missed-attendance requests with missing teaching times. */
+.bf-attendance-reminder-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(38,39,78,.48);backdrop-filter:blur(7px)}
+.bf-attendance-reminder-overlay[hidden]{display:none}
+.bf-attendance-reminder-dialog{position:relative;width:min(620px,100%);max-height:min(88vh,760px);overflow:auto;padding:28px;border:1px solid rgba(255,255,255,.85);border-radius:24px;background:linear-gradient(145deg,#fff,#f1f0ff 58%,#eafaff);box-shadow:0 24px 70px rgba(30,30,80,.28)}
+.bf-attendance-reminder-dialog h2{margin:8px 38px 8px 0;color:#37386d}
+.bf-reminder-kicker{font-size:11px;font-weight:900;letter-spacing:.12em;color:#7466c6}
+.bf-attendance-reminder-close{position:absolute;right:16px;top:13px;border:0;background:rgba(125,112,203,.1);color:#57518f;border-radius:50%;width:36px;height:36px;font-size:25px;line-height:1;cursor:pointer}
+.bf-attendance-reminder-item{margin-top:16px;padding:16px;border:1px solid rgba(121,112,198,.2);border-radius:16px;background:rgba(255,255,255,.82);display:grid;gap:10px}
+.bf-attendance-reminder-item>div:first-child{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#484775}
+.bf-attendance-reminder-item>div:first-child span,.bf-attendance-reminder-item p{font-size:13px;color:#777796;margin:0}
+.bf-reminder-times{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bf-reminder-times label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#55547f}
+.bf-attendance-reminder-item .portal-btn{justify-self:start}
+.bf-reminder-message{min-height:18px}
+@media(max-width:520px){.bf-attendance-reminder-dialog{padding:22px 16px;border-radius:20px}.bf-reminder-times{grid-template-columns:1fr}}
