@@ -134,7 +134,7 @@ async function loadTutorAttendanceRequests(){
   const message=form.querySelector(".bf-reminder-message"),button=form.querySelector('button[type="submit"]');
   if(!checkIn||!checkOut||checkOut<=checkIn){message.textContent="Jam selesai harus setelah jam masuk.";return;}
   button.disabled=true;message.textContent="Menyimpan...";
-  const {data:updated,error:updateError}=await db.from("attendance_requests").update({check_in_time:checkIn,check_out_time:checkOut}).eq("id",form.dataset.reminderRequest).eq("tutor_id",tutorRecord.id).eq("status","approved").select("id").maybeSingle();
+  const {data:updated,error:updateError}=await db.rpc("tutor_complete_approved_attendance_request_times",{p_request_id:form.dataset.reminderRequest,p_check_in_time:checkIn,p_check_out_time:checkOut});
   button.disabled=false;
   if(updateError||!updated){message.textContent="Belum berhasil disimpan: "+(updateError?.message||"Pengajuan tidak lagi berstatus Disetujui.");return;}
   message.textContent="Jam berhasil disimpan. Admin dapat memproses pencatatan presensi.";
