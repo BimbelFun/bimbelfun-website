@@ -264,28 +264,34 @@ function printPayroll(p){
 }
 async function renderTutorVideoTasks(){
  const root=byId("bfTutorVideoSection");if(!root)return;
- root.innerHTML="<h2>Tugas Konten Video</h2><p class='portal-muted'>Tugas individu dan kelompok dari Admin. Tugas kelompok hanya membutuhkan satu pengumpulan untuk seluruh anggota.</p><div id='bfTutorTasks'>Memuat...</div>";
+ root.innerHTML="<h2>Tugas Konten Video</h2><p class='portal-muted'>Tugas individu dan kelompok dari Admin. Tugas kelompok hanya membutuhkan satu pengumpulan untuk seluruh anggota. Unggah video langsung; nama file dibuat otomatis.</p><div id='bfTutorTasks'>Memuat...</div>";
  const {data,error}=await db.from("tutor_video_tasks").select("id,title,instructions,due_at,assignment_type,tutor_video_task_targets(id,target_type,tutor_id,group_id,tutor_groups(group_name),tutor_video_submissions(id,drive_url,status,admin_comment,score,submitted_at))").order("created_at",{ascending:false}).limit(100);
  if(error){byId("bfTutorTasks").textContent=error.message;return;}
  const targets=(data||[]).flatMap(t=>(t.tutor_video_task_targets||[]).map(x=>({task:t,target:x,submission:x.tutor_video_submissions?.[0]||null})));
  byId("bfTutorTasks").innerHTML=targets.map(({task,target,submission})=>{
   const group=target.target_type==="group";
-  const statusHtml=submission
-   ? "<p>Status: <b>"+safe(submission.status)+"</b>"+(submission.score!==null?" · Nilai: "+submission.score:"")+"</p>"+(submission.admin_comment?"<p>Catatan Admin: "+safe(submission.admin_comment)+"</p>":"")+(submission.drive_url?"<a href='"+safe(submission.drive_url)+"' target='_blank' rel='noopener'>Lihat video yang dikumpulkan</a>":"")
-   : "<p class='portal-muted'>Belum dikumpulkan.</p>";
-  const formHtml=(!submission||submission.status==="revision")
-   ? "<form class='bf-submit-video'><label>Tautan Google Drive<input name='drive_url' type='url' required placeholder='https://drive.google.com/...' value='"+safe(submission?.drive_url||"")+"'></label><button class='small-btn' type='submit'>"+(submission?"Kirim revisi":"Kumpulkan video")+"</button></form>"
-   : "";
+  const statusHtml=submission?"<p>Status: <b>"+safe(submission.status)+"</b>"+(submission.score!==null?" · Nilai: "+submission.score:"")+"</p>"+(submission.admin_comment?"<p>Catatan Admin: "+safe(submission.admin_comment)+"</p>":"")+(submission.drive_url?"<a href='"+safe(submission.drive_url)+"' target='_blank' rel='noopener'>Lihat video yang dikumpulkan</a>":""):"<p class='portal-muted'>Belum dikumpulkan.</p>";
+  const formHtml=(!submission||submission.status==="revision")?"<form class='bf-submit-video'><label>File video (MP4, MOV, WEBM · maks. 20 MB)<input name='video_file' type='file' accept='video/mp4,video/quicktime,video/webm' required></label><button class='small-btn' type='submit'>"+(submission?"Kirim revisi":"Kumpulkan video")+"</button><p class='portal-muted' role='status'></p></form>":"";
   return "<article class='bf-feature-card' data-target='"+target.id+"'><strong>"+safe(task.title)+"</strong><div class='portal-muted'>"+(group?"Kelompok: "+safe(target.tutor_groups?.group_name||"Kelompok"):"Tugas individu")+" · Tenggat: "+safe(task.due_at?new Date(task.due_at).toLocaleString("id-ID"):"Tidak ditentukan")+"</div><p>"+safe(task.instructions)+"</p>"+statusHtml+formHtml+"</article>";
  }).join("")||"<p class='portal-muted'>Belum ada tugas video untuk Anda.</p>";
  byId("bfTutorTasks").querySelectorAll("[data-target]").forEach(card=>{
   card.querySelector("form")?.addEventListener("submit",async e=>{
-   e.preventDefault();const url=new FormData(e.currentTarget).get("drive_url");
-   if(!/^https:\/\/(drive\.google\.com|docs\.google\.com)\//i.test(url)){alert("Gunakan tautan Google Drive yang valid.");return;}
-   const targetId=card.dataset.target,existing=targets.find(x=>x.target.id===targetId)?.submission;
-   const payload={target_id:targetId,drive_url:url,submitted_by:currentUser.id,submitted_at:new Date().toISOString(),status:"submitted"};
-   const result=existing?await db.from("tutor_video_submissions").update({drive_url:url,submitted_by:currentUser.id,submitted_at:new Date().toISOString(),status:"submitted"}).eq("id",existing.id):await db.from("tutor_video_submissions").insert(payload);
-   if(result.error)alert("Gagal mengirim video: "+result.error.message);else await renderTutorVideoTasks();
+   e.preventDefault();const form=e.currentTarget,file=new FormData(form).get("video_file"),status=form.querySelector("[role='status']"),button=form.querySelector("button");
+   if(!(file instanceof File)||!file.size){status.textContent="Pilih video terlebih dahulu.";return;}
+   if(!["video/mp4","video/quicktime","video/webm"].includes(file.type)||file.size>20*1024*1024){status.textContent="Video harus MP4, MOV, atau WEBM dan maksimal 20 MB.";return;}
+   button.disabled=true;status.textContent="Mengunggah video ke Google Drive...";
+   try{
+    const targetId=card.dataset.target,entry=targets.find(x=>x.target.id===targetId),existing=entry?.submission,group=entry?.target.target_type==="group";
+    const who=group?(entry?.target.tutor_groups?.group_name||"Kelompok"):(tutorRecord.full_name||"Tentor");
+    const ext=file.type==="video/quicktime"?"mov":file.type==="video/webm"?"webm":"mp4";
+    const dateLabel=new Date().toLocaleDateString("id-ID").replace(/\//g,"-");
+    const filename=(who+" - "+(group?"Tugas Kelompok":"Tugas Individu")+" - "+dateLabel+"."+ext).replace(/[\\/:*?"<>|]/g,"-");
+    const drive=await bimbelFunDriveUpload(file,group?"group_video":"individual_video",filename);
+    const payload={target_id:targetId,drive_url:drive.url,submitted_by:currentUser.id,submitted_at:new Date().toISOString(),status:"submitted"};
+    const result=existing?await db.from("tutor_video_submissions").update({drive_url:drive.url,submitted_by:currentUser.id,submitted_at:payload.submitted_at,status:"submitted"}).eq("id",existing.id):await db.from("tutor_video_submissions").insert(payload);
+    if(result.error){status.textContent="Video tersimpan di Drive, tetapi gagal mencatat pengumpulan: "+result.error.message;button.disabled=false;return;}
+    await renderTutorVideoTasks();
+   }catch(error){status.textContent="Gagal mengunggah video: "+error.message;button.disabled=false;}
   });
  });
 }
