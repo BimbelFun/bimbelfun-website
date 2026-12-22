@@ -344,7 +344,8 @@ async function renderTutorDocumentation(){
    const drive=await bimbelFunDriveUpload(file,"documentation",filename);
    const saved=await db.from("tutor_activity_documentation").insert({tutor_id:tutorRecord.id,student_id:fd.get("student_id")||null,title:fd.get("title"),description:fd.get("description")||null,activity_date:fd.get("activity_date"),file_path:"drive:"+drive.fileId,file_name:drive.filename,mime_type:file.type,file_size:file.size,drive_file_id:drive.fileId,drive_url:drive.url,storage_provider:"google_drive"});
    if(saved.error){msg.textContent="File sudah masuk Google Drive, tetapi arsip website gagal dicatat: "+saved.error.message+". Hubungi Admin.";button.disabled=false;return;}
-  form.reset();form.elements.activity_date.value=new Date().toISOString().slice(0,10);msg.textContent="Dokumentasi berhasil disimpan.";button.disabled=false;await loadOwnDocs();
+   form.reset();form.elements.activity_date.value=new Date().toISOString().slice(0,10);msg.textContent="Dokumentasi berhasil dikirim ke Google Drive.";button.disabled=false;await loadOwnDocs();
+  } catch(error) { msg.textContent="Gagal mengunggah: "+error.message;button.disabled=false; }
  };
  async function loadOwnDocs(){
   const list=byId("bfTutorDocumentationList");
