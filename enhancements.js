@@ -72,6 +72,52 @@ async function getPendingBankRequests(){
  const tm=new Map([...(t.data||[]),...(o.data||[])].map(x=>[x.id,x.full_name]));
  return {data:rows.map(r=>({...r,question:qm.get(r.question_id),requester:tm.get(r.requester_tutor_id)||"Tentor",owner:tm.get(qm.get(r.question_id)?.owner_tutor_id)||"Tentor"})),error:null};
 }
+let studentRegistrationPollTimer=null;
+let studentRegistrationPopupBusy=false;
+const studentRegistrationNotifiedMemory=new Set();
+function getStudentRegistrationNotified(){
+ try{
+  const saved=JSON.parse(localStorage.getItem("bfStudentRegistrationNotified")||"[]");
+  return new Set(Array.isArray(saved)?saved.map(String):[]);
+ }catch{return new Set(studentRegistrationNotifiedMemory);}
+}
+function saveStudentRegistrationNotified(ids){
+ ids.forEach(id=>studentRegistrationNotifiedMemory.add(String(id)));
+ try{
+  const merged=new Set([...getStudentRegistrationNotified(),...ids.map(String)]);
+  localStorage.setItem("bfStudentRegistrationNotified",JSON.stringify([...merged].slice(-500)));
+ }catch{}
+}
+async function maybeShowStudentRegistrationPopup(){
+ if(studentRegistrationPopupBusy||!currentUser||selectedLoginRole!=="admin"||document.hidden)return;
+ const {data,error}=await db.from("student_registration_requests")
+  .select("id,full_name,guardian_name,guardian_phone,created_at")
+  .eq("source","public").eq("status","pending")
+  .order("created_at",{ascending:false}).limit(30);
+ if(error||!data?.length)return;
+ const notified=getStudentRegistrationNotified();
+ const fresh=data.filter(row=>!notified.has(String(row.id)));
+ if(!fresh.length||document.getElementById("bfStudentRegistrationDialog"))return;
+ studentRegistrationPopupBusy=true;
+ saveStudentRegistrationNotified(fresh.map(row=>row.id));
+ const rows=fresh.map(row=>"<article class='bf-request-row'><strong>"+safe(row.full_name)+"</strong><div>Orang tua/wali: "+safe(row.guardian_name||"-")+"</div><div>WhatsApp: "+safe(row.guardian_phone||"-")+"</div><div class='portal-muted'>Dikirim: "+safe(row.created_at?new Date(row.created_at).toLocaleString("id-ID"):"-")+"</div></article>").join("");
+ document.body.insertAdjacentHTML("beforeend","<div id='bfStudentRegistrationDialog' class='bf-modal-backdrop'><section class='bf-modal' role='dialog' aria-modal='true' aria-labelledby='bfStudentRegistrationTitle'><div class='portal-head'><div><h2 id='bfStudentRegistrationTitle'>Pendaftaran Murid Baru</h2><p class='portal-muted'>Ada "+fresh.length+" pendaftaran online baru yang menunggu verifikasi Admin.</p></div><button type='button' id='bfCloseStudentRegistration' class='small-btn'>Tutup</button></div>"+rows+"<div class='portal-actions'><button type='button' id='bfOpenStudentRegistration' class='portal-btn'>Buka Verifikasi Pendaftaran</button></div></section></div>");
+ const close=()=>{byId("bfStudentRegistrationDialog")?.remove();studentRegistrationPopupBusy=false;};
+ byId("bfCloseStudentRegistration").onclick=close;
+ byId("bfOpenStudentRegistration").onclick=()=>{
+  close();
+  const tab=document.querySelector("#adminTabs [data-view='student_registrations']");
+  if(tab)tab.click();
+  else{currentView="student_registrations";renderAdmin();}
+ };
+}
+function startStudentRegistrationPolling(){
+ if(studentRegistrationPollTimer||!currentUser||selectedLoginRole!=="admin")return;
+ maybeShowStudentRegistrationPopup();
+ studentRegistrationPollTimer=window.setInterval(()=>{
+  if(!document.hidden)maybeShowStudentRegistrationPopup();
+ },30000);
+}
 async function maybeShowBankRequestPopup(){
  if(popupBusy || !currentUser) return;
  const result=await getPendingBankRequests(); if(result.error || !result.data.length) return;
@@ -708,6 +754,7 @@ renderAdmin=async function(){
  else if(currentView==="tutor_payroll"){await renderAdminPayroll();}
  else {await baseRenderAdmin();}
  installAdminPageSearch();
+ startStudentRegistrationPolling();
  await maybeShowBankRequestPopup();
 };
 function installAdminPageSearch(){
