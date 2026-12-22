@@ -19,6 +19,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 function showMessage(t,error=false){$("message").textContent=t;$("message").classList.remove("portal-hidden","portal-error");if(error)$("message").classList.add("portal-error")}
 function loginMessage(t){$("loginMessage").textContent=t}
 let tutorRecord=null,currentUser=null,rowForPaymentEdit=null,currentView="dashboard",editId=null,selectedScheduleId=null,tutorSchedules=[],realtimeChannel=null;
+const reminderClose=$("closeTutorAttendanceReminder");if(reminderClose)reminderClose.onclick=()=>{$("tutorAttendanceReminder").hidden=true;};
 const requestedLoginRole=new URLSearchParams(window.location.search).get("role");
 let selectedLoginRole=["admin","tentor"].includes(requestedLoginRole)?requestedLoginRole:null;
 const configs={
@@ -119,7 +120,26 @@ async function loadTutorAttendanceRequests(){
  const body=$("tutorAttendanceRequests");if(!body||!tutorRecord)return;
  const {data,error}=await db.from("attendance_requests").select("id,missed_date,reason,status,admin_note,check_in_time,check_out_time,created_at,reviewed_at,completed_at,students(full_name),schedules(subject,day_of_week)").eq("tutor_id",tutorRecord.id).order("created_at",{ascending:false}).limit(30);
  const labels={pending:"Menunggu Persetujuan",approved:"Disetujui",rejected:"Ditolak",completed:"Selesai"};
- body.innerHTML=error?'<tr><td colspan="6">'+esc(error.message)+'</td></tr>':data?.length?data.map(r=>'<tr><td>'+esc(r.missed_date)+'</td><td>'+esc(r.students?.full_name||"-")+'</td><td>'+esc(r.schedules?.subject||"-")+'</td><td>'+esc((r.check_in_time||"-")+" – "+(r.check_out_time||"-"))+'</td><td>'+esc(labels[r.status]||r.status)+'</td><td>'+esc(r.admin_note||"-")+'</td></tr>').join(""):'<tr><td colspan="5">Belum ada pengajuan presensi.</td></tr>';
+ body.innerHTML=error?'<tr><td colspan="6">'+esc(error.message)+'</td></tr>':data?.length?data.map(r=>'<tr><td>'+esc(r.missed_date)+'</td><td>'+esc(r.students?.full_name||"-")+'</td><td>'+esc(r.schedules?.subject||"-")+'</td><td>'+esc((r.check_in_time||"-")+" – "+(r.check_out_time||"-"))+'</td><td>'+esc(labels[r.status]||r.status)+'</td><td>'+esc(r.admin_note||"-")+'</td></tr>').join(""):'<tr><td colspan="6">Belum ada pengajuan presensi.</td></tr>';
+ const outstanding=(data||[]).filter(r=>r.status==="approved"&&(!r.check_in_time||!r.check_out_time));
+ const modal=$("tutorAttendanceReminder");
+ const list=$("tutorAttendanceReminderList");
+ if(!modal||!list)return;
+ if(!outstanding.length){modal.hidden=true;return;}
+ list.innerHTML=outstanding.map(r=>'<form class="bf-attendance-reminder-item" data-reminder-request="'+esc(r.id)+'"><div><strong>'+esc(r.students?.full_name||"Murid")+'</strong><span>'+esc(new Date(r.missed_date+"T12:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}))+' · '+esc(r.schedules?.subject||"")+'</span></div><p>Pengajuan Anda sudah disetujui Admin. Mohon lengkapi jam mengajar yang sebenarnya.</p><div class="bf-reminder-times"><label>Jam masuk<input type="time" name="check_in_time" value="'+esc(r.check_in_time||"")+'" required></label><label>Jam selesai<input type="time" name="check_out_time" value="'+esc(r.check_out_time||"")+'" required></label></div><button class="portal-btn" type="submit">Simpan Jam Mengajar</button><p class="bf-reminder-message" role="status"></p></form>').join("");
+ modal.hidden=false;
+ list.querySelectorAll("form[data-reminder-request]").forEach(form=>form.onsubmit=async e=>{
+  e.preventDefault();
+  const checkIn=form.elements.check_in_time.value,checkOut=form.elements.check_out_time.value;
+  const message=form.querySelector(".bf-reminder-message"),button=form.querySelector('button[type="submit"]');
+  if(!checkIn||!checkOut||checkOut<=checkIn){message.textContent="Jam selesai harus setelah jam masuk.";return;}
+  button.disabled=true;message.textContent="Menyimpan...";
+  const {data:updated,error:updateError}=await db.from("attendance_requests").update({check_in_time:checkIn,check_out_time:checkOut}).eq("id",form.dataset.reminderRequest).eq("tutor_id",tutorRecord.id).eq("status","approved").select("id").maybeSingle();
+  button.disabled=false;
+  if(updateError||!updated){message.textContent="Belum berhasil disimpan: "+(updateError?.message||"Pengajuan tidak lagi berstatus Disetujui.");return;}
+  message.textContent="Jam berhasil disimpan. Admin dapat memproses pencatatan presensi.";
+  await loadTutorAttendanceRequests();
+ });
 }
 async function submitAttendanceRequest(e){
  e.preventDefault();
