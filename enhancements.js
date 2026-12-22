@@ -128,7 +128,7 @@ async function renderAdminTutorTasks(){
  const root=byId("adminContent");
  const bar=document.createElement("div");
  bar.className="portal-actions";
- bar.innerHTML="<button type='button' class='small-btn "+(adminTutorTaskSection==="documentation"?"active":"")+"' data-admin-task-section='documentation'>Dokumentasi Kegiatan</button><button type='button' class='small-btn "+(adminTutorTaskSection==="content"?"active":"")+"' data-admin-task-section='content'>Tugas Konten</button>";
+ bar.innerHTML="<button type='button' class='small-btn "+(adminTutorTaskSection==="documentation"?"active":"")+"' data-admin-task-section='documentation'>Dokumentasi Kegiatan</button><button type='button' class='small-btn "+(adminTutorTaskSection==="content"?"active":"")+"' data-admin-task-section='content'>Tugas Konten</button><a class='small-btn' href='https://drive.google.com/drive/folders/1T-BR2H2CCJ5lf4D-qNQ27ihjuA1ylh4Q' target='_blank' rel='noopener'>Buka Arsip Google Drive</a>";
  root.insertBefore(bar,root.firstChild);
  bar.querySelectorAll("[data-admin-task-section]").forEach(button=>button.onclick=async()=>{
   adminTutorTaskSection=button.dataset.adminTaskSection;
