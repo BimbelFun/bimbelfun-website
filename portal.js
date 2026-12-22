@@ -530,7 +530,39 @@ async function loadAttendanceRequestsAdmin(){
  if(error){body.innerHTML='<tr><td colspan="9">'+esc(error.message)+'</td></tr>';return}
  const labels={pending:"Menunggu",approved:"Disetujui",rejected:"Ditolak",completed:"Selesai"};
  body.innerHTML=data?.length?data.map(r=>'<tr><td>'+esc(r.missed_date)+'</td><td>'+esc(r.tutors?.full_name||"-")+'</td><td>'+esc(r.students?.full_name||"-")+'</td><td>'+esc(r.schedules?.subject||"-")+'</td><td>'+esc((r.check_in_time||"-")+" – "+(r.check_out_time||"-"))+'</td><td>'+esc(r.reason)+'</td><td>'+esc(labels[r.status]||r.status)+'</td><td>'+esc(r.admin_note||"-")+'</td><td>'+(r.status==="pending"?'<button class="small-btn" data-approve-request="'+r.id+'">Setujui</button> <button class="small-btn" data-reject-request="'+r.id+'">Tolak</button>':r.status==="approved"?'<span class="portal-muted">Disetujui</span>':r.status==="rejected"?'<span class="portal-muted">Ditolak</span>':'<span class="portal-muted">Selesai</span>')+'</td></tr>').join(""):'<tr><td colspan="9">Belum ada pengajuan.</td></tr>';
- body.querySelectorAll("[data-approve-request]").forEach(button=>button.onclick=async()=>{const request=data.find(r=>r.id===button.dataset.approveRequest);if(!request)return;if(!confirm("Setujui dan catat presensi "+(request.students?.full_name||"murid")+" tanggal "+request.missed_date+" pukul "+request.check_in_time+"–"+request.check_out_time+"?"))return;const address=String(request.students?.address||"").trim();if(!address){alert("Alamat murid belum diisi. Lengkapi alamat di menu Murid terlebih dahulu.");return}if(!request.check_in_time||!request.check_out_time){alert("Jam dari Tentor belum tersedia. Minta Tentor mengirim ulang pengajuan.");return}const toIso=t=>new Date(request.missed_date+"T"+t+":00+07:00").toISOString();const payload={tutor_id:request.tutor_id,schedule_id:request.schedule_id,attendance_date:request.missed_date,check_in:toIso(request.check_in_time),check_out:toIso(request.check_out_time),status:"hadir",student_id:request.student_id,subject:request.schedules?.subject||null,teaching_address:address,student_name_snapshot:request.students?.full_name||null,class_name_snapshot:request.schedules?.classes?.class_name||null,schedule_day_snapshot:request.schedules?.day_of_week??null,duration_minutes_snapshot:request.schedules?.duration_minutes??null};const inserted=await db.from("attendance_records").insert(payload).select("id").single();if(inserted.error){alert("Presensi belum tercatat: "+inserted.error.message);return}const now=new Date().toISOString();const updated=await db.from("attendance_requests").update({status:"completed",attendance_record_id:inserted.data.id,reviewed_by:currentUser.id,reviewed_at:now,completed_at:now,admin_note:"Disetujui dan presensi otomatis dicatat."}).eq("id",request.id);if(updated.error){alert("Presensi sudah tercatat, tetapi status pengajuan belum berubah. Hubungi pengelola teknis.");return}await loadAttendanceRequestsAdmin()});
+ body.querySelectorAll("[data-approve-request]").forEach(button=>button.onclick=async()=>{
+  const request=data.find(r=>r.id===button.dataset.approveRequest);if(!request)return;
+  if(!confirm("Setujui dan catat presensi "+(request.students?.full_name||"murid")+" tanggal "+request.missed_date+" pukul "+request.check_in_time+"–"+request.check_out_time+"?"))return;
+  const address=String(request.students?.address||"").trim();
+  if(!address){alert("Alamat murid belum diisi. Lengkapi alamat di menu Murid terlebih dahulu.");return}
+  if(!request.check_in_time||!request.check_out_time){alert("Jam dari Tentor belum tersedia. Minta Tentor mengirim ulang pengajuan.");return}
+  button.disabled=true;button.textContent="Memproses...";
+  try{
+   const toIso=t=>new Date(request.missed_date+"T"+t+":00+07:00").toISOString();
+   const payload={tutor_id:request.tutor_id,schedule_id:request.schedule_id,attendance_date:request.missed_date,check_in:toIso(request.check_in_time),check_out:toIso(request.check_out_time),status:"hadir",student_id:request.student_id,subject:request.schedules?.subject||null,teaching_address:address,student_name_snapshot:request.students?.full_name||null,class_name_snapshot:request.schedules?.classes?.class_name||null,schedule_day_snapshot:request.schedules?.day_of_week??null,duration_minutes_snapshot:request.schedules?.duration_minutes??null};
+   // Reuse an attendance record if a previous attempt created it before the request status was updated.
+   const existing=await db.from("attendance_records").select("id").eq("tutor_id",request.tutor_id).eq("schedule_id",request.schedule_id).eq("student_id",request.student_id).eq("attendance_date",request.missed_date).limit(1).maybeSingle();
+   if(existing.error){alert("Tidak dapat memeriksa presensi yang sudah ada: "+existing.error.message);return}
+   let attendanceRecordId=existing.data?.id;
+   if(!attendanceRecordId){
+    const inserted=await db.from("attendance_records").insert(payload).select("id").single();
+    if(inserted.error){alert("Presensi belum tercatat: "+inserted.error.message);return}
+    attendanceRecordId=inserted.data.id;
+   }
+   const now=new Date().toISOString();
+   const updated=await db.from("attendance_requests").update({status:"completed",attendance_record_id:attendanceRecordId,reviewed_by:currentUser.id,reviewed_at:now,completed_at:now,admin_note:"Disetujui dan presensi otomatis dicatat."}).eq("id",request.id).eq("status","pending").select("id,status,attendance_record_id").maybeSingle();
+   if(updated.error){alert("Presensi sudah tercatat, tetapi status pengajuan gagal diperbarui: "+updated.error.message+". Tekan Muat Ulang; jangan buat pengajuan baru.");return}
+   if(!updated.data){
+    const latest=await db.from("attendance_requests").select("status,attendance_record_id").eq("id",request.id).maybeSingle();
+    if(latest.data?.status==="completed"){alert("Pengajuan ini sudah selesai dan presensi telah tercatat.")}
+    else{alert("Presensi sudah tercatat, tetapi status pengajuan tidak berubah. Status saat ini: "+(latest.data?.status||"tidak dapat dibaca")+". Silakan Muat Ulang.");}
+    await loadAttendanceRequestsAdmin();return;
+   }
+   alert("Berhasil! Presensi sudah tercatat dan status pengajuan menjadi Selesai.");
+   await loadAttendanceRequestsAdmin();
+  }catch(error){alert("Terjadi kendala saat menyetujui pengajuan: "+(error?.message||String(error)));}
+  finally{button.disabled=false;button.textContent="Setujui";}
+ });
  body.querySelectorAll("[data-reject-request]").forEach(button=>button.onclick=async()=>{const request=data.find(r=>r.id===button.dataset.rejectRequest);if(!request)return;const note=prompt("Tuliskan alasan penolakan untuk Tentor:");if(note===null)return;if(!note.trim()){alert("Alasan penolakan wajib diisi.");return}const {error}=await db.from("attendance_requests").update({status:"rejected",admin_note:note.trim(),reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()}).eq("id",request.id);if(error)alert("Gagal menolak: "+error.message);else await loadAttendanceRequestsAdmin()});
  body.querySelectorAll("[data-enter-request-attendance]").forEach(button=>button.onclick=()=>{const request=data.find(r=>r.id===button.dataset.enterRequestAttendance);if(request)openRequestAttendanceForm(request)});
 }
