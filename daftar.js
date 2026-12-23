@@ -9,6 +9,9 @@ form.addEventListener("submit",async event=>{
  const values=Object.fromEntries(new FormData(form).entries());
  if(!values.consent){message.textContent="Mohon setujui pernyataan data terlebih dahulu.";return;}
  delete values.consent;
+ values.selected_subjects=Array.from(form.querySelectorAll('input[name="selected_subjects"]:checked')).map(input=>input.value);
+ if(!values.selected_subjects.length){message.textContent="Pilih minimal satu mata pelajaran.";return;}
+ values.package_sessions=Number(values.package_sessions);
  submit.disabled=true;message.textContent="Mengirim pengajuan...";
  const {data,error}=await db.functions.invoke("public-student-registration",{body:values});
  submit.disabled=false;
