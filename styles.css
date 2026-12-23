@@ -773,3 +773,5 @@ body:has(#tutorPanel:not(.portal-hidden)) .bf-tutor-welcome a.small-btn{
 .bf-attendance-reminder-item .portal-btn{justify-self:start}
 .bf-reminder-message{min-height:18px}
 @media(max-width:520px){.bf-attendance-reminder-dialog{padding:22px 16px;border-radius:20px}.bf-reminder-times{grid-template-columns:1fr}}
+
+.registration-choice-group{border:1px solid rgba(123,125,190,.22);border-radius:14px;padding:14px 16px;margin:0;background:rgba(255,255,255,.45)}.registration-choice-group legend{padding:0 6px;font-weight:800;color:#45467f}.registration-hint{margin:2px 0 10px;color:#77799c;font-size:13px}.registration-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.registration-choice-grid label{display:flex;align-items:center;gap:8px;font-weight:600}.registration-choice-grid input{width:17px;height:17px;accent-color:#7966d4}@media(max-width:480px){.registration-choice-grid{grid-template-columns:1fr}}
